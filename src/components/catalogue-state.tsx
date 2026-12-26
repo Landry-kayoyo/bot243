@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Bookmark, Download, Search, Shield, Sun, Moon } from 'lucide-react';
+import { Bookmark, Download, Compass, Shield, Sun, Moon } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { archiveUrl, hasLicense, type Repository } from '@/lib/catalogue';
 import { safeUrl, fileSize, releasesQuery } from '@/lib/github';
@@ -346,7 +346,7 @@ function AppChrome({ children }: { children: ReactNode }) {
   };
 
   const links = [
-    { to: '/' as const, label: 'Recherche', icon: Search, count: null },
+    { to: '/explorer' as const, label: 'Explorer', icon: Compass, count: null },
     { to: '/favoris' as const, label: 'Favoris', icon: Bookmark, count: favorites.length },
     { to: '/telechargements' as const, label: 'Téléchargements', icon: Download, count: history.length },
   ];
@@ -355,13 +355,20 @@ function AppChrome({ children }: { children: ReactNode }) {
     <>
       <header className="app-header">
         <div className="header-inner">
-          <Link to="/" className="brand" aria-label="KaliScope, accueil">
-            <span className="brand-mark">
-              <Shield size={16} />
+          <Link to="/" className="brand" aria-label="Vector, accueil">
+            <span className="brand-mark brand-mark-v2" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path
+                  d="M7.5 9.5L16 24L24.5 9.5"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="16" cy="11.5" r="2.4" fill="var(--primary)" />
+              </svg>
             </span>
-            <span>
-              Kali<span>Scope</span>
-            </span>
+            <span>Vector</span>
           </Link>
           <nav className="app-navigation" aria-label="Navigation principale">
             {links.map(({ to, label, icon: Icon, count }) => (

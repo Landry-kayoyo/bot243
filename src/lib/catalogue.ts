@@ -33,7 +33,7 @@ export async function searchRepositories(subject: string, language: string, page
     const remaining = response.headers.get('x-ratelimit-remaining');
     if (!response.ok) {
       const reset = response.headers.get('x-ratelimit-reset');
-      const time = reset ? new Date(Number(reset) * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC' : null;
+      const time = reset ? new Date(Number(reset) * 1000).toLocaleString('fr-FR') + ' (heure locale)' : null;
       return { items: [], total: 0, remaining, error: response.status === 403 || response.status === 429 ? `La limite de requêtes GitHub est atteinte. ${time ? `Réessayez après ${time}.` : 'Patientez quelques minutes avant de réessayer.'}` : response.status === 422 ? 'Cette recherche n’est pas valide. Essayez un sujet plus simple.' : 'GitHub est momentanément indisponible. Réessayez dans quelques instants.' };
     }
     const data = await response.json() as { items: Repository[]; total_count: number };

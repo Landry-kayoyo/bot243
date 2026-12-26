@@ -2,13 +2,13 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState, useEffect } from 'react';
 import { Download, Trash2, ArrowUpRight } from 'lucide-react';
 import { useApp } from '@/components/catalogue-state';
-import { SearchBar, Button, ListItem, Badge, ConfirmDialog, EmptyState, dateText } from '@/components/catalogue-ui';
+import { SearchBar, Button, ListItem, ConfirmDialog, EmptyState, dateText } from '@/components/catalogue-ui';
 import { metadata, fileSize } from '@/lib/github';
 
 export const Route = createFileRoute('/telechargements')({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
-    typeof s['q'] === 'string' ? { q: s['q'] } : {},
-  head: () => metadata('Téléchargements', 'Historique local des téléchargements lancés depuis KaliScope.'),
+    typeof s['q'] === 'string' && s['q'] ? { q: s['q'] } : {},
+  head: () => metadata('Téléchargements', 'Historique local des téléchargements.'),
   component: Downloads,
 });
 
@@ -27,46 +27,49 @@ function Downloads() {
 
   return (
     <>
-      <div className="page-title">
-        <div>
-          <span className="section-kicker">DANS CE NAVIGATEUR</span>
-          <h1>
-            Téléchargements <span>{history.length}</span>
-          </h1>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={!history.length}
-          aria-label="Vider l’historique"
-          onClick={() => setClear(true)}
-        >
-          <Trash2 />
-        </Button>
+      <div className="page-title-clean">
+        <h1>Téléchargements</h1>
+        {history.length > 0 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="pc-icon-btn"
+            aria-label="Vider l’historique"
+            title="Vider l’historique"
+            onClick={() => setClear(true)}
+          >
+            <Trash2 size={16} />
+          </Button>
+        )}
       </div>
 
-      <SearchBar
-        value={input}
-        onChange={setInput}
-        onSubmit={(val) => void navigate({ to: '/telechargements', search: { q: (val ?? input).trim() } })}
-        placeholder="Rechercher un téléchargement…"
-      />
-
-      <p className="muted-note">
-        Les téléchargements sont indiqués comme lancés : le navigateur ne confirme pas leur fin.
-      </p>
+      <section className="home-search" aria-label="Rechercher un téléchargement">
+        <SearchBar
+          value={input}
+          onChange={setInput}
+          onSubmit={(val) =>
+            void navigate({
+              to: '/telechargements',
+              search: { q: (val ?? input).trim() || undefined },
+            })
+          }
+          placeholder="Rechercher un téléchargement…"
+        />
+      </section>
 
       {items.length > 0 && (
         <>
-          {/* Mobile: stacked cards */}
+          <div className="toolbar-v3-top" style={{ marginBottom: '12px' }}>
+            <h2 className="toolbar-v3-title">
+              {items.length} {items.length > 1 ? 'fichiers' : 'fichier'}
+            </h2>
+          </div>
+
           <div className="download-history dl-mobile-cards">
             {items.map((h) => {
               const [owner = '', repo = ''] = h.project.split('/');
               return (
                 <ListItem key={h.id}>
-                  <div className="history-icon">
-                    <Download size={18} />
-                  </div>
                   <div className="history-text">
                     <Link
                       to="/projet/$proprietaire/$depot"
@@ -74,30 +77,31 @@ function Downloads() {
                       className="dl-clamp-2"
                     >
                       {h.project}
-                      <ArrowUpRight size={14} />
+                      <ArrowUpRight size={13} />
                     </Link>
                     <strong className="dl-clamp-2">{h.filename}</strong>
                     <span>
-                      {h.version} · {dateText(h.date)} · {fileSize(h.size)}
+                      {h.version} · {fileSize(h.size)} · {dateText(h.date)}
                     </span>
-                    <Badge variant="accent">Lancé</Badge>
                   </div>
                   <div className="history-actions">
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="icon"
+                      className="pc-icon-btn"
                       aria-label={`Retélécharger ${h.filename}`}
                       onClick={() => setRetry(h)}
                     >
-                      <Download />
+                      <Download size={15} />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
+                      className="pc-icon-btn"
                       aria-label={`Retirer ${h.filename}`}
                       onClick={() => removeDownload(h.id)}
                     >
-                      <Trash2 />
+                      <Trash2 size={15} />
                     </Button>
                   </div>
                 </ListItem>
@@ -105,7 +109,6 @@ function Downloads() {
             })}
           </div>
 
-          {/* Desktop: responsive table */}
           <div className="dl-table-wrap">
             <table className="dl-table" aria-label="Historique des téléchargements">
               <thead>
@@ -115,8 +118,7 @@ function Downloads() {
                   <th>Version</th>
                   <th>Taille</th>
                   <th>Date</th>
-                  <th>Statut</th>
-                  <th aria-label="Actions">Actions</th>
+                  <th aria-label="Actions"></th>
                 </tr>
               </thead>
               <tbody>
@@ -141,13 +143,11 @@ function Downloads() {
                       <td>{fileSize(h.size)}</td>
                       <td>{dateText(h.date)}</td>
                       <td>
-                        <Badge variant="accent">Lancé</Badge>
-                      </td>
-                      <td>
                         <div className="dl-table-actions">
                           <Button
-                            variant="outline"
+                            variant="ghost"
                             size="icon"
+                            className="pc-icon-btn"
                             aria-label={`Retélécharger ${h.filename}`}
                             onClick={() => setRetry(h)}
                           >
@@ -156,6 +156,7 @@ function Downloads() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            className="pc-icon-btn"
                             aria-label={`Retirer ${h.filename}`}
                             onClick={() => removeDownload(h.id)}
                           >
@@ -173,8 +174,15 @@ function Downloads() {
       )}
 
       {!items.length && (
-        <EmptyState title="Aucun téléchargement à afficher">
-          Les téléchargements lancés apparaîtront ici. Modifiez la recherche si votre historique est masqué.
+        <EmptyState
+          title="Aucun téléchargement"
+          action={
+            <Button asChild className="btn-solid">
+              <Link to="/explorer">Explorer</Link>
+            </Button>
+          }
+        >
+          {history.length ? 'Aucun résultat pour cette recherche.' : 'Vos archives lancées apparaîtront ici.'}
         </EmptyState>
       )}
 
@@ -182,19 +190,20 @@ function Downloads() {
         open={clear}
         onClose={() => setClear(false)}
         title="Vider l’historique ?"
-        description="Cette action retire toutes les entrées de ce navigateur, pas les fichiers téléchargés."
+        description="Les entrées locales seront retirées."
       >
         <div className="dialog-actions">
-          <Button variant="outline" onClick={() => setClear(false)}>
+          <Button variant="outline" className="btn-ghost-outline" onClick={() => setClear(false)}>
             Annuler
           </Button>
           <Button
+            className="btn-solid"
             onClick={() => {
               clearHistory();
               setClear(false);
             }}
           >
-            Vider l’historique
+            Vider
           </Button>
         </div>
       </ConfirmDialog>
@@ -203,20 +212,20 @@ function Downloads() {
         open={Boolean(retry)}
         onClose={() => setRetry(null)}
         title="Relancer le téléchargement ?"
-        description="Vérifiez le projet, sa licence et sa fiabilité avant de l’installer. Le fichier sera récupéré à nouveau, rien ne sera exécuté."
+        description={retry?.filename ?? ''}
       >
-        <p className="dl-clamp-2">{retry?.filename}</p>
         <div className="dialog-actions">
-          <Button variant="outline" onClick={() => setRetry(null)}>
+          <Button variant="outline" className="btn-ghost-outline" onClick={() => setRetry(null)}>
             Annuler
           </Button>
           <Button
+            className="btn-solid"
             onClick={() => {
               if (retry) launch(retry);
               setRetry(null);
             }}
           >
-            Confirmer le téléchargement
+            Télécharger
           </Button>
         </div>
       </ConfirmDialog>

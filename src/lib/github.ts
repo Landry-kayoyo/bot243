@@ -50,7 +50,7 @@ export function fileSize(bytes: number | undefined) {
 export function githubError(status: number, headers: Headers): GithubApiError {
   if (status === 403 || status === 429) {
     const reset = headers.get('x-ratelimit-reset');
-    const resetAt = reset ? new Date(Number(reset) * 1000).toLocaleString('fr-FR', { timeZone: 'UTC' }) + ' UTC' : null;
+    const resetAt = reset ? new Date(Number(reset) * 1000).toLocaleString('fr-FR') + ' (heure locale)' : null;
     return new GithubApiError(
       `La limite de requêtes GitHub est atteinte. ${resetAt ? `Réessayez après ${resetAt}.` : 'Réessayez dans quelques minutes.'}`,
       status,
@@ -109,9 +109,11 @@ export const detailQuery = (owner: string, repo: string) =>
   queryOptions({
     queryKey: ['project', owner, repo],
     queryFn: () => api<Repository>(path(owner, repo)),
-    staleTime: 300000,
+    staleTime: 1_800_000,
+    gcTime: 3_600_000,
     retry: false,
     refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
 export interface Readme {
@@ -132,9 +134,11 @@ export const readmeQuery = (owner: string, repo: string) =>
         throw err;
       }
     },
-    staleTime: 600000,
+    staleTime: 1_800_000,
+    gcTime: 3_600_000,
     retry: false,
     refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
 export interface Release {
@@ -151,19 +155,72 @@ export const releasesQuery = (owner: string, repo: string) =>
   queryOptions({
     queryKey: ['releases', owner, repo],
     queryFn: () => api<Release[]>(`${path(owner, repo)}/releases?per_page=30`),
-    staleTime: 600000,
+    staleTime: 1_800_000,
+    gcTime: 3_600_000,
     retry: false,
     refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
 export const langQuery = (owner: string, repo: string) =>
   queryOptions({
     queryKey: ['languages', owner, repo],
     queryFn: () => api<Record<string, number>>(`${path(owner, repo)}/languages`),
-    staleTime: 600000,
+    staleTime: 1_800_000,
+    gcTime: 3_600_000,
     retry: false,
     refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
+
+export interface TreeEntry {
+  path: string;
+  type: 'blob' | 'tree' | string;
+  size?: number;
+}
+
+export interface RepoTree {
+  entries: TreeEntry[];
+  truncated: boolean;
+}
+
+export const treeQuery = (owner: string, repo: string, branch: string) =>
+  queryOptions({
+    queryKey: ['tree', owner, repo, branch],
+    queryFn: async (): Promise<RepoTree> => {
+      const data = await api<{ tree?: TreeEntry[]; truncated?: boolean }>(
+        `${path(owner, repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
+      );
+      return {
+        entries: Array.isArray(data.tree) ? data.tree : [],
+        truncated: Boolean(data.truncated),
+      };
+    },
+    staleTime: 1_800_000,
+    gcTime: 3_600_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
+
+export const rawFileUrl = (owner: string, repo: string, branch: string, filePath: string) =>
+  `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${encodeURIComponent(branch)}/${filePath
+    .split('/')
+    .map(encodeURIComponent)
+    .join('/')}`;
+
+export async function fetchRawText(url: string): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  } catch {
+    throw new GithubApiError('Impossible de charger le fichier. Vérifiez votre connexion.', 0);
+  }
+  if (!response.ok) {
+    throw new GithubApiError('Impossible d’afficher ce fichier depuis GitHub.', response.status);
+  }
+  return response.text();
+}
 
 export const resultsQuery = (q: string, language: string, pages: number, sort: string, skip = false) =>
   queryOptions({
@@ -188,7 +245,7 @@ export const resultsQuery = (q: string, language: string, pages: number, sort: s
 export function metadata(title: string, description: string) {
   return {
     meta: [
-      { title: `${title} — KaliScope` },
+      { title: `${title} — Vector` },
       { name: 'description', content: description },
       { property: 'og:title', content: title },
       { property: 'og:description', content: description },

@@ -302,6 +302,12 @@ export function FavoriteButton({ repo }: { repo: Repository }) {
   );
 }
 
+export function compactNumber(n: number) {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(n);
+}
+
 export function ProjectCard({
   repo,
   reason,
@@ -316,75 +322,76 @@ export function ProjectCard({
   const { setDownload } = useApp();
   const [owner = '', depot = ''] = repo.full_name.split('/');
   return (
-    <article className={`project-card ${isDiscovery ? 'project-card-discovery' : ''}`} aria-label={repo.full_name}>
+    <article
+      className={`project-card ${isDiscovery ? 'project-card-discovery' : ''}`}
+      aria-label={repo.full_name}
+    >
       <Link
         className="project-card-hitarea"
         to="/projet/$proprietaire/$depot"
         params={{ proprietaire: owner, depot }}
         aria-label={`Ouvrir les détails de ${repo.full_name}`}
       />
-      <div className="card-heading">
-        <div className="project-symbol">
-          <ShieldCheck size={18} />
+      <div className="pc-top">
+        <div className="pc-title">
+          <span className="pc-owner">{owner}</span>
+          <span className="pc-sep">/</span>
+          <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
+            {repo.name}
+          </Link>
         </div>
-        <span className="owner">{owner}</span>
         <FavoriteButton repo={repo} />
       </div>
-      <h2>
-        <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
-          {repo.name}
-          <ArrowUpRight size={16} />
-        </Link>
-      </h2>
+
       {reason && (
         <div className={`card-reason ${isDiscovery ? 'is-discovery' : ''}`}>
           <span>{reason}</span>
         </div>
       )}
-      {repo.description && <p className="card-desc">{repo.description}</p>}
-      <div className="card-badges">
-        <Badge variant="accent">
-          <Star size={13} />
-          {new Intl.NumberFormat('fr-FR').format(repo.stargazers_count)}
-        </Badge>
-        <Badge>
-          <i className="lang-dot" style={{ background: languageColor(repo.language) }} />
-          {repo.language ?? 'Non précisé'}
-        </Badge>
-        <Badge variant={hasLicense(repo) ? 'default' : 'warning'}>
-          {hasLicense(repo) ? repo.license?.spdx_id : 'Sans licence'}
-        </Badge>
-      </div>
-      <div className="card-date">Mis à jour le {dateText(repo.updated_at)}</div>
-      <div className="card-footer">
-        <Link
-          className="detail-link"
-          to="/projet/$proprietaire/$depot"
-          params={{ proprietaire: owner, depot }}
-        >
-          Voir détails
-          <ArrowUpRight size={15} />
-        </Link>
-        <div className="card-footer-actions">
+
+      {repo.description ? (
+        <p className="pc-desc">{repo.description}</p>
+      ) : (
+        <p className="pc-desc pc-desc-empty">Aucune description fournie.</p>
+      )}
+
+      <div className="pc-footer">
+        <div className="pc-meta">
+          <span className="pc-stars">
+            <Star size={12} />
+            {compactNumber(repo.stargazers_count)}
+          </span>
+          {repo.language && (
+            <span className="pc-lang">
+              <i className="lang-dot" style={{ background: languageColor(repo.language) }} />
+              {repo.language}
+            </span>
+          )}
+          <span className={`pc-license ${hasLicense(repo) ? '' : 'is-missing'}`}>
+            {hasLicense(repo) ? repo.license?.spdx_id : 'Sans licence'}
+          </span>
+        </div>
+        <div className="pc-actions">
           {onDismiss && (
             <Button
               variant="ghost"
               size="icon"
-              className="dismiss-btn"
+              className="pc-icon-btn"
               title="Pas intéressé"
               aria-label={`Pas intéressé par ${repo.name}`}
               onClick={onDismiss}
             >
-              <EyeOff size={15} />
+              <EyeOff size={14} />
             </Button>
           )}
           <Button
-            variant="secondary"
+            variant="ghost"
             size="icon"
+            className="pc-icon-btn pc-dl-btn"
             aria-label={`Télécharger ${repo.name}`}
             onClick={() => setDownload(repo)}
           >
-            <Download />
+            <Download size={14} />
           </Button>
         </div>
       </div>
@@ -631,38 +638,38 @@ export function ProjectListRow({ repo }: { repo: Repository }) {
         params={{ proprietaire: owner, depot }}
         aria-label={`Ouvrir les détails de ${repo.full_name}`}
       />
-      <div className="project-list-icon">
-        <ShieldCheck size={17} />
-      </div>
       <div className="project-list-body">
         <div className="project-list-title">
+          <span className="project-list-owner">{owner}/</span>
           <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
             {repo.name}
           </Link>
-          <span className="project-list-owner">{owner}</span>
         </div>
         {repo.description && <p className="project-list-desc">{repo.description}</p>}
         <div className="project-list-meta">
-          <span>
+          <span className="pc-stars">
             <Star size={11} />
-            {new Intl.NumberFormat('fr-FR').format(repo.stargazers_count)}
+            {compactNumber(repo.stargazers_count)}
           </span>
-          <span>
-            <i className="lang-dot" style={{ background: languageColor(repo.language) }} />
-            {repo.language ?? 'Non précisé'}
-          </span>
+          {repo.language && (
+            <span>
+              <i className="lang-dot" style={{ background: languageColor(repo.language) }} />
+              {repo.language}
+            </span>
+          )}
           <span>{hasLicense(repo) ? repo.license?.spdx_id : 'Sans licence'}</span>
         </div>
       </div>
       <div className="project-list-actions">
         <FavoriteButton repo={repo} />
         <Button
-          variant="secondary"
+          variant="ghost"
           size="icon"
+          className="pc-icon-btn pc-dl-btn"
           aria-label={`Télécharger ${repo.name}`}
           onClick={() => setDownload(repo)}
         >
-          <Download size={15} />
+          <Download size={14} />
         </Button>
       </div>
     </article>

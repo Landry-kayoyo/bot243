@@ -24,17 +24,10 @@ Contraintes :
 - rappeler qu'il faut vérifier un projet avant de
   l'installer. Il doit mette le lien de chaque dépôt pour la télécharger directement sans passer sur githu
 
-This project was built with [Lovable](https://lovable.dev).
 
-**Live app**: https://bot243.lovable.app
 
-## Build with Lovable
+**Live app**: https://bot243.vercel.app
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/175f6734-d3bf-4f6b-9ce9-f994892a0468).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
