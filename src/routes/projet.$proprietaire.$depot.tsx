@@ -15,6 +15,7 @@ import {
   BookOpen,
   Eye,
   EyeOff,
+  Languages,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -43,7 +44,7 @@ import {
   dateText,
 } from '@/components/catalogue-ui';
 import { useApp } from '@/components/catalogue-state';
-import { Readme, findDemos, getEmbedUrl } from '@/components/project-readme';
+import { Readme, findDemos, getEmbedUrl, TRANSLATION_LANGUAGES } from '@/components/project-readme';
 
 export const Route = createFileRoute('/projet/$proprietaire/$depot')({
   validateSearch: (s: Record<string, unknown>): { tab?: string } =>
@@ -69,6 +70,7 @@ function Project() {
   const queryClient = useQueryClient();
   const { setDownload, lastSearch, favorites } = useApp();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [readmeLang, setReadmeLang] = useState<string>('original');
 
   const cachedRepo =
     findCachedRepository(queryClient, proprietaire, depot) ??
@@ -98,14 +100,25 @@ function Project() {
   const demos = repo ? findDemos(readme.data?.content ?? '', repo) : [];
 
   const back = () => {
-    if (router.history.canGoBack()) {
-      router.history.back();
-    } else {
-      const url = new URL(lastSearch, 'https://local');
+    try {
+      const url = new URL(lastSearch || '/', 'https://local');
+      const targetPath = url.pathname === '/favoris' || url.pathname === '/telechargements' ? url.pathname : '/';
+      const q = url.searchParams.get('q') || undefined;
+      const language = url.searchParams.get('language') || undefined;
+      const sort = url.searchParams.get('sort') || undefined;
+      const pageNum = Number(url.searchParams.get('page'));
+      const page = pageNum > 1 ? pageNum : undefined;
       void router.navigate({
-        to: '/',
-        search: { ...(url.searchParams.get('q') ? { q: url.searchParams.get('q')! } : {}) },
+        to: targetPath,
+        search: {
+          ...(q ? { q } : {}),
+          ...(language ? { language } : {}),
+          ...(sort ? { sort } : {}),
+          ...(page ? { page } : {}),
+        },
       });
+    } catch {
+      void router.navigate({ to: '/' });
     }
   };
 
@@ -160,10 +173,37 @@ function Project() {
 
   return (
     <>
-      <Button variant="ghost" className="back-button" onClick={back}>
-        <ArrowLeft />
-        Retour au catalogue
-      </Button>
+      <div className="detail-topbar">
+        <Button variant="ghost" className="back-button" onClick={back}>
+          <ArrowLeft size={16} />
+          Retour
+        </Button>
+        <div className="translate-pill-wrap">
+          <Languages size={14} className="translate-pill-icon" />
+          <select
+            className="translate-pill-select"
+            value={readmeLang}
+            onChange={(e) => {
+              setReadmeLang(e.target.value);
+              if (tab !== 'overview') {
+                void navigate({
+                  to: '/projet/$proprietaire/$depot',
+                  params: { proprietaire, depot },
+                  search: { tab: 'overview' },
+                  resetScroll: false,
+                });
+              }
+            }}
+            aria-label="Choisir la langue de traduction"
+          >
+            {TRANSLATION_LANGUAGES.map((item) => (
+              <option key={item.code} value={item.code}>
+                {item.code === 'original' ? 'Original' : item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {detail.isFetching && (
         <div className="detail-refreshing">
@@ -182,33 +222,35 @@ function Project() {
       )}
 
       <section className="project-header">
-        <div className="section-kicker">{proprietaire}</div>
         <div className="detail-title">
-          <h1>{repo.name}</h1>
+          <div className="detail-identity">
+            <span className="section-kicker">{proprietaire}</span>
+            <h1>{repo.name}</h1>
+          </div>
           <FavoriteButton repo={repo} />
         </div>
         <p className="detail-description">{repo.description ?? 'Aucune description fournie pour ce dépôt.'}</p>
 
         <div className="card-badges">
           <Badge variant="accent">
-            <Star size={13} />
-            {new Intl.NumberFormat('fr-FR').format(repo.stargazers_count)} étoiles
+            <Star size={12} />
+            {new Intl.NumberFormat('fr-FR').format(repo.stargazers_count)}
           </Badge>
           <Badge>
             <i className="lang-dot" style={{ background: languageColor(repo.language) }} />
             {repo.language ?? 'Non précisé'}
           </Badge>
           <Badge variant={hasLicense(repo) ? 'default' : 'warning'}>
-            <ShieldCheck size={13} />
-            {hasLicense(repo) ? repo.license?.spdx_id : 'Sans licence détectée'}
+            <ShieldCheck size={12} />
+            {hasLicense(repo) ? repo.license?.spdx_id : 'Sans licence'}
           </Badge>
           <Badge>
-            <GitBranch size={13} />
+            <GitBranch size={12} />
             {repo.default_branch}
           </Badge>
           {repo.size !== undefined && repo.size > 0 && (
             <Badge>
-              <HardDrive size={13} />
+              <HardDrive size={12} />
               {fileSize(repo.size * 1024)}
             </Badge>
           )}
@@ -217,29 +259,34 @@ function Project() {
 
         <div className="project-actions">
           <Button onClick={() => setDownload(repo)}>
-            <Download />
+            <Download size={16} />
             Télécharger
           </Button>
           <Button variant="outline" asChild>
             <a href={githubUrl} target="_blank" rel="noopener noreferrer">
-              Ouvrir sur GitHub
-              <ExternalLink />
+              GitHub
+              <ExternalLink size={15} />
             </a>
           </Button>
-          <Button
-            variant="ghost"
+        </div>
+
+        <div className="detail-copy-row">
+          <button
+            type="button"
+            className="copy-pill"
             onClick={() => copyText(`git clone https://github.com/${repo.full_name}.git`, 'Commande git clone copiée')}
           >
-            <Copy />
-            Copier git clone
-          </Button>
-          <Button
-            variant="ghost"
+            <Copy size={13} />
+            git clone
+          </button>
+          <button
+            type="button"
+            className="copy-pill"
             onClick={() => copyText(githubUrl, 'Lien GitHub copié')}
           >
-            <Link2 />
+            <Link2 size={13} />
             Copier le lien
-          </Button>
+          </button>
         </div>
       </section>
 
@@ -294,7 +341,13 @@ function Project() {
                     <BookOpen size={14} />
                     <span>{readme.data.path}</span>
                   </div>
-                  <Readme content={readme.data.content} path={readme.data.path} repo={repo} translatable />
+                  <Readme
+                    content={readme.data.content}
+                    path={readme.data.path}
+                    repo={repo}
+                    lang={readmeLang}
+                    onLangChange={setReadmeLang}
+                  />
                 </>
               )
             )}

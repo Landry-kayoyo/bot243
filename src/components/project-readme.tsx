@@ -161,15 +161,21 @@ export function Readme({
   path = '',
   repo,
   translatable = false,
+  lang: controlledLang,
+  onLangChange,
 }: {
   content: string;
   path?: string;
   repo: Repository;
   translatable?: boolean;
+  lang?: string;
+  onLangChange?: (code: string) => void;
 }) {
   const [baseHtml, setBaseHtml] = useState('');
   const [displayHtml, setDisplayHtml] = useState('');
-  const [lang, setLang] = useState('original');
+  const [internalLang, setInternalLang] = useState('original');
+  const lang = controlledLang ?? internalLang;
+  const setLang = onLangChange ?? setInternalLang;
   const [translating, setTranslating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [translateError, setTranslateError] = useState<string | null>(null);
@@ -179,7 +185,7 @@ export function Readme({
   useEffect(() => {
     let active = true;
     cacheRef.current.clear();
-    setLang('original');
+    if (!controlledLang) setInternalLang('original');
     setTranslateError(null);
     setProgress(0);
 

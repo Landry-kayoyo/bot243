@@ -717,13 +717,66 @@ h2 {
 }
 
 /* Detail Page */
+.detail-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
 .back-button {
-  margin: 0 0 16px -10px;
+  margin: 0 0 0 -10px;
   color: var(--muted-foreground);
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.translate-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px 0 12px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent);
+  color: var(--primary);
+  box-shadow: var(--shadow-card);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.translate-pill-wrap:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.translate-pill-icon {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.translate-pill-select {
+  appearance: auto;
+  background: transparent;
+  color: var(--primary);
+  border: 0;
+  outline: none;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.translate-pill-select option {
+  background: var(--card);
+  color: var(--foreground);
 }
 
 .detail-refreshing {
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .detail-stale-banner {
@@ -737,29 +790,38 @@ h2 {
   background: var(--warning-bg);
   color: var(--warning);
   font-size: 12px;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .project-header {
-  padding-bottom: 24px;
+  padding-bottom: 18px;
+}
+
+.detail-identity {
+  min-width: 0;
+}
+
+.detail-identity .section-kicker {
+  margin-bottom: 4px;
 }
 
 .detail-title {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
-  align-items: center;
+  align-items: start;
 }
 
 .detail-title h1 {
+  font-size: 26px;
   overflow-wrap: anywhere;
 }
 
 .detail-description {
   color: var(--muted-foreground);
-  line-height: 1.7;
-  font-size: 15px;
-  margin: 12px 0 18px;
+  line-height: 1.55;
+  font-size: 13.5px;
+  margin: 8px 0 12px;
   max-width: 780px;
 }
 
@@ -767,13 +829,40 @@ h2 {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 20px;
+  margin-top: 14px;
 }
 
 .project-actions > button,
 .project-actions > a {
   font-size: 13px;
-  flex-grow: 1;
+  flex: 1 1 140px;
+}
+
+.detail-copy-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.copy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.copy-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .tabs {
