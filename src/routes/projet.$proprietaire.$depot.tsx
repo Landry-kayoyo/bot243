@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -28,7 +28,8 @@ import {
   fileSize,
   safeUrl,
 } from '@/lib/github';
-import { hasLicense } from '@/lib/catalogue';
+import { hasLicense, searchRepositories } from '@/lib/catalogue';
+import { buildSimilarSearchQuery, rankSimilarRepositories } from '@/lib/recommendations';
 import {
   Button,
   Badge,
@@ -40,6 +41,7 @@ import {
   ReadmeSkeleton,
   ListSkeleton,
   ProgressBar,
+  ProjectCard,
   languageColor,
   dateText,
 } from '@/components/catalogue-ui';
@@ -68,7 +70,7 @@ function Project() {
   const navigate = Route.useNavigate();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { setDownload, lastSearch, favorites } = useApp();
+  const { setDownload, lastSearch, favorites, recordViewedRepo } = useApp();
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [readmeLang, setReadmeLang] = useState<string>('original');
 
@@ -84,6 +86,12 @@ function Project() {
   const repo = detail.data;
   const tab = ['overview', 'demo', 'releases', 'info'].includes(s.tab ?? '') ? (s.tab ?? 'overview') : 'overview';
 
+  useEffect(() => {
+    if (repo) {
+      recordViewedRepo(repo);
+    }
+  }, [repo, recordViewedRepo]);
+
   const readme = useQuery({
     ...readmeQuery(proprietaire, depot),
     enabled: Boolean(repo) && (tab === 'overview' || tab === 'demo'),
@@ -96,6 +104,27 @@ function Project() {
     ...langQuery(proprietaire, depot),
     enabled: Boolean(repo) && tab === 'info',
   });
+
+  const similarSearchTerm = repo ? buildSimilarSearchQuery(repo) : '';
+  const similarQuery = useQuery({
+    queryKey: ['similar', repo?.id, similarSearchTerm],
+    queryFn: () => searchRepositories(similarSearchTerm, '', 1, 'stars'),
+    enabled: Boolean(repo && similarSearchTerm),
+    staleTime: 600_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const similarRepos = useMemo(() => {
+    if (!repo || !similarQuery.data?.items?.length) return [];
+    return rankSimilarRepositories(
+      repo,
+      similarQuery.data.items,
+      readme.data?.content ?? '',
+      6,
+      0.25,
+    );
+  }, [repo, similarQuery.data?.items, readme.data?.content]);
 
   const demos = repo ? findDemos(readme.data?.content ?? '', repo) : [];
 
@@ -533,6 +562,22 @@ function Project() {
           </>
         )}
       </section>
+
+      {similarRepos.length > 0 && (
+        <section className="similar-section" aria-label="Projets similaires">
+          <div className="results-title">
+            <h2>
+              Projets similaires
+              <span>{similarRepos.length}</span>
+            </h2>
+          </div>
+          <div className="project-grid">
+            {similarRepos.map((item) => (
+              <ProjectCard key={item.repo.id} repo={item.repo} reason={item.reason} />
+            ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }

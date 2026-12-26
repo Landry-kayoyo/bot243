@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Bookmark, Download, Search, Shield, Sun, Moon } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
@@ -15,17 +15,33 @@ export interface DownloadEntry {
   date: string;
   size?: number;
   url: string;
+  topics?: string[];
+}
+
+interface DismissedData {
+  ids: number[];
+  topics: Record<string, number>;
 }
 
 interface State {
   favorites: Repository[];
   history: DownloadEntry[];
+  searchHistory: string[];
+  viewedRepos: Repository[];
+  dismissed: DismissedData;
+  seenCounts: Record<number, number>;
   ready: boolean;
   toggleFavorite: (r: Repository) => void;
   setDownload: (r: Repository | null) => void;
   removeDownload: (id: string) => void;
   clearHistory: () => void;
   launch: (r: DownloadEntry) => void;
+  addSearchHistory: (q: string) => void;
+  removeSearchHistory: (q: string) => void;
+  clearSearchHistory: () => void;
+  recordViewedRepo: (r: Repository) => void;
+  dismissRepo: (r: Repository) => void;
+  markSeen: (ids: number[]) => void;
   lastSearch: string;
   setLastSearch: (s: string) => void;
 }
@@ -38,17 +54,36 @@ export function useApp() {
   return s;
 }
 
+function safeRead<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [favorites, setFavorites] = useState<Repository[]>([]);
   const [history, setHistory] = useState<DownloadEntry[]>([]);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const [viewedRepos, setViewedRepos] = useState<Repository[]>([]);
+  const [dismissed, setDismissed] = useState<DismissedData>({ ids: [], topics: {} });
+  const [seenCounts, setSeenCounts] = useState<Record<number, number>>({});
   const [ready, setReady] = useState(false);
   const [download, setDownload] = useState<Repository | null>(null);
   const [lastSearch, setLastSearch] = useState('/');
 
   useEffect(() => {
     try {
-      const f: unknown = JSON.parse(localStorage.getItem('kaliscope-favorites') ?? '[]');
-      const h: unknown = JSON.parse(localStorage.getItem('kaliscope-downloads') ?? '[]');
+      const f = safeRead<unknown>('kaliscope-favorites', []);
+      const h = safeRead<unknown>('kaliscope-downloads', []);
+      const sh = safeRead<unknown>('kaliscope-search-history', []);
+      const vr = safeRead<unknown>('kaliscope-viewed', []);
+      const dm = safeRead<unknown>('kaliscope-dismissed', { ids: [], topics: {} });
+      const sc = safeRead<unknown>('kaliscope-seen', {});
+
       if (Array.isArray(f)) {
         setFavorites(
           f.filter(
@@ -77,13 +112,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
           ),
         );
       }
+      if (Array.isArray(sh)) {
+        setSearchHistory(sh.filter((x): x is string => typeof x === 'string' && x.trim().length > 0).slice(0, 8));
+      }
+      if (Array.isArray(vr)) {
+        setViewedRepos(
+          vr.filter(
+            (r) => r && typeof r.id === 'number' && typeof r.full_name === 'string',
+          ).slice(0, 20),
+        );
+      }
+      if (dm && typeof dm === 'object' && Array.isArray((dm as DismissedData).ids)) {
+        setDismissed({
+          ids: (dm as DismissedData).ids.filter((id): id is number => typeof id === 'number'),
+          topics:
+            (dm as DismissedData).topics && typeof (dm as DismissedData).topics === 'object'
+              ? (dm as DismissedData).topics
+              : {},
+        });
+      }
+      if (sc && typeof sc === 'object') {
+        setSeenCounts(sc as Record<number, number>);
+      }
     } catch {
       toast.error('Impossible de lire vos données locales.');
     }
     setReady(true);
   }, []);
 
-  const save = (key: string, value: unknown) => {
+  const save = useCallback((key: string, value: unknown) => {
     try {
       localStorage.setItem(key, JSON.stringify(value));
       return true;
@@ -91,7 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toast.error('Le navigateur bloque le stockage local.');
       return false;
     }
-  };
+  }, []);
 
   const toggleFavorite = (r: Repository) => {
     const exists = favorites.some((f) => f.id === r.id);
@@ -133,17 +190,110 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const addSearchHistory = useCallback(
+    (raw: string) => {
+      const q = raw.trim();
+      if (!q) return;
+      setSearchHistory((prev) => {
+        const next = [q, ...prev.filter((item) => item.toLowerCase() !== q.toLowerCase())].slice(0, 8);
+        save('kaliscope-search-history', next);
+        return next;
+      });
+    },
+    [save],
+  );
+
+  const removeSearchHistory = useCallback(
+    (q: string) => {
+      setSearchHistory((prev) => {
+        const next = prev.filter((item) => item !== q);
+        save('kaliscope-search-history', next);
+        return next;
+      });
+    },
+    [save],
+  );
+
+  const clearSearchHistory = useCallback(() => {
+    setSearchHistory([]);
+    save('kaliscope-search-history', []);
+    toast.success('Historique de recherche effacé');
+  }, [save]);
+
+  const recordViewedRepo = useCallback(
+    (r: Repository) => {
+      setViewedRepos((prev) => {
+        const next = [r, ...prev.filter((item) => item.id !== r.id)].slice(0, 20);
+        try {
+          localStorage.setItem('kaliscope-viewed', JSON.stringify(next));
+        } catch {
+          /* ignore quota errors */
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const dismissRepo = useCallback(
+    (r: Repository) => {
+      setDismissed((prev) => {
+        const ids = prev.ids.includes(r.id) ? prev.ids : [...prev.ids, r.id];
+        const topics = { ...prev.topics };
+        for (const t of r.topics ?? []) {
+          const key = t.toLowerCase();
+          topics[key] = (topics[key] ?? 0) + 1;
+        }
+        const next = { ids: ids.slice(-100), topics };
+        try {
+          localStorage.setItem('kaliscope-dismissed', JSON.stringify(next));
+        } catch {
+          /* ignore quota errors */
+        }
+        return next;
+      });
+      toast.success('Projet masqué des recommandations');
+    },
+    [],
+  );
+
+  const markSeen = useCallback((ids: number[]) => {
+    if (!ids.length) return;
+    setSeenCounts((prev) => {
+      const next = { ...prev };
+      for (const id of ids) {
+        next[id] = (next[id] ?? 0) + 1;
+      }
+      try {
+        localStorage.setItem('kaliscope-seen', JSON.stringify(next));
+      } catch {
+        /* ignore quota errors */
+      }
+      return next;
+    });
+  }, []);
+
   return (
     <Context.Provider
       value={{
         favorites,
         history,
+        searchHistory,
+        viewedRepos,
+        dismissed,
+        seenCounts,
         ready,
         toggleFavorite,
         setDownload,
         launch,
         removeDownload,
         clearHistory,
+        addSearchHistory,
+        removeSearchHistory,
+        clearSearchHistory,
+        recordViewedRepo,
+        dismissRepo,
+        markSeen,
         lastSearch,
         setLastSearch,
       }}
@@ -207,7 +357,7 @@ function AppChrome({ children }: { children: ReactNode }) {
         <div className="header-inner">
           <Link to="/" className="brand" aria-label="KaliScope, accueil">
             <span className="brand-mark">
-              <Shield size={20} />
+              <Shield size={16} />
             </span>
             <span>
               Kali<span>Scope</span>
@@ -216,7 +366,7 @@ function AppChrome({ children }: { children: ReactNode }) {
           <nav className="app-navigation" aria-label="Navigation principale">
             {links.map(({ to, label, icon: Icon, count }) => (
               <Link key={to} to={to} className={path === to ? 'active' : ''}>
-                <Icon size={17} />
+                <Icon size={16} />
                 <span>{label}</span>
                 {count !== null && count > 0 && <span className="nav-count">{count}</span>}
               </Link>
@@ -253,13 +403,14 @@ function DownloadDialog({ repo, onClose }: { repo: Repository; onClose: () => vo
   const [owner = '', name = ''] = repo.full_name.split('/');
   const releases = useQuery({ ...releasesQuery(owner, name), enabled: showReleases });
   const assets = releases.data?.flatMap((r) => r.assets.map((a) => ({ ...a, version: r.tag_name }))) ?? [];
-  const source = {
+  const source: DownloadEntry = {
     id: '',
     project: repo.full_name,
     filename: `${repo.name}-${repo.default_branch}.zip`,
     version: repo.default_branch,
     date: '',
     url: archiveUrl(repo),
+    topics: repo.topics,
   };
   const selected = assets.find((a) => String(a.id) === selection);
 
@@ -281,7 +432,7 @@ function DownloadDialog({ repo, onClose }: { repo: Repository; onClose: () => vo
           checked={selection === 'source'}
           onChange={() => setSelection('source')}
         />
-        <span>
+        <span className="download-choice-text">
           <strong>Code source ZIP</strong>
           <small>Branche {repo.default_branch} · Archive GitHub codeload</small>
         </span>
@@ -307,7 +458,7 @@ function DownloadDialog({ repo, onClose }: { repo: Repository; onClose: () => vo
                 checked={selection === String(a.id)}
                 onChange={() => setSelection(String(a.id))}
               />
-              <span>
+              <span className="download-choice-text">
                 <strong>{a.name}</strong>
                 <small>
                   {a.version} · {fileSize(a.size)}

@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   Bookmark,
@@ -11,6 +11,9 @@ import {
   ArrowUpRight,
   ShieldCheck,
   RefreshCw,
+  Clock,
+  Trash2,
+  EyeOff,
 } from 'lucide-react';
 import { Button as BaseButton, type ButtonProps } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
@@ -100,46 +103,125 @@ export function SearchBar({
   loading = false,
   placeholder = 'Mot-clé ou lien GitHub…',
   label = 'Rechercher un projet',
+  enableHistory = false,
 }: {
   value: string;
   onChange: (s: string) => void;
-  onSubmit: () => void;
+  onSubmit: (overrideQuery?: string) => void;
   loading?: boolean;
   placeholder?: string;
   label?: string;
+  enableHistory?: boolean;
 }) {
+  const { searchHistory, removeSearchHistory, clearSearchHistory } = useApp();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const showDropdown = enableHistory && open && searchHistory.length > 0;
+
   return (
-    <form
-      className="searchbar"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit();
-      }}
-    >
-      <Search size={20} className="search-icon" />
-      <input
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        maxLength={300}
-      />
-      {value && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Effacer la recherche"
-          onClick={() => onChange('')}
-        >
-          <X />
+    <div className="searchbar-wrap" ref={wrapRef}>
+      <form
+        className="searchbar"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setOpen(false);
+          onSubmit();
+        }}
+      >
+        <Search size={20} className="search-icon" />
+        <input
+          aria-label={label}
+          value={value}
+          onFocus={() => enableHistory && setOpen(true)}
+          onClick={() => enableHistory && setOpen(true)}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          maxLength={300}
+        />
+        {value && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Effacer la recherche"
+            onClick={() => onChange('')}
+          >
+            <X />
+          </Button>
+        )}
+        <Button type="submit" loading={loading} className="search-submit">
+          {!loading && <Search />}
+          <span>Rechercher</span>
         </Button>
+      </form>
+
+      {showDropdown && (
+        <div className="search-history-dropdown" role="listbox" aria-label="Recherches récentes">
+          <div className="search-history-head">
+            <span>Recherches récentes</span>
+            <button
+              type="button"
+              className="search-history-clear"
+              onClick={() => {
+                clearSearchHistory();
+                setOpen(false);
+              }}
+            >
+              <Trash2 size={12} />
+              Tout effacer
+            </button>
+          </div>
+          <ul>
+            {searchHistory.slice(0, 8).map((item) => (
+              <li key={item} className="search-history-item">
+                <button
+                  type="button"
+                  className="search-history-run"
+                  onClick={() => {
+                    onChange(item);
+                    setOpen(false);
+                    onSubmit(item);
+                  }}
+                >
+                  <Clock size={14} />
+                  <span>{item}</span>
+                </button>
+                <button
+                  type="button"
+                  className="search-history-del"
+                  aria-label={`Supprimer « ${item} » de l’historique`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeSearchHistory(item);
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      <Button type="submit" loading={loading} className="search-submit">
-        {!loading && <Search />}
-        <span>Rechercher</span>
-      </Button>
-    </form>
+    </div>
   );
 }
 
@@ -218,11 +300,21 @@ export function FavoriteButton({ repo }: { repo: Repository }) {
   );
 }
 
-export function ProjectCard({ repo }: { repo: Repository }) {
+export function ProjectCard({
+  repo,
+  reason,
+  isDiscovery = false,
+  onDismiss,
+}: {
+  repo: Repository;
+  reason?: string;
+  isDiscovery?: boolean;
+  onDismiss?: () => void;
+}) {
   const { setDownload } = useApp();
   const [owner = '', depot = ''] = repo.full_name.split('/');
   return (
-    <article className="project-card" aria-label={repo.full_name}>
+    <article className={`project-card ${isDiscovery ? 'project-card-discovery' : ''}`} aria-label={repo.full_name}>
       <div className="card-heading">
         <div className="project-symbol">
           <ShieldCheck size={18} />
@@ -236,6 +328,11 @@ export function ProjectCard({ repo }: { repo: Repository }) {
           <ArrowUpRight size={16} />
         </Link>
       </h2>
+      {reason && (
+        <div className={`card-reason ${isDiscovery ? 'is-discovery' : ''}`}>
+          <span>{reason}</span>
+        </div>
+      )}
       {repo.description && <p className="card-desc">{repo.description}</p>}
       <div className="card-badges">
         <Badge variant="accent">
@@ -260,14 +357,28 @@ export function ProjectCard({ repo }: { repo: Repository }) {
           Voir détails
           <ArrowUpRight size={15} />
         </Link>
-        <Button
-          variant="secondary"
-          size="icon"
-          aria-label={`Télécharger ${repo.name}`}
-          onClick={() => setDownload(repo)}
-        >
-          <Download />
-        </Button>
+        <div className="card-footer-actions">
+          {onDismiss && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="dismiss-btn"
+              title="Pas intéressé"
+              aria-label={`Pas intéressé par ${repo.name}`}
+              onClick={onDismiss}
+            >
+              <EyeOff size={15} />
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="icon"
+            aria-label={`Télécharger ${repo.name}`}
+            onClick={() => setDownload(repo)}
+          >
+            <Download />
+          </Button>
+        </div>
       </div>
     </article>
   );
