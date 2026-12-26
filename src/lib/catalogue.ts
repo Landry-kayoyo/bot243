@@ -27,7 +27,9 @@ export function csvFor(repos: Repository[]) {
 export async function searchRepositories(subject: string, language: string, page: number, sort = 'stars'): Promise<SearchResult> {
   try {
     const params = new URLSearchParams({ q: buildQuery(subject, language), ...(sort === 'relevance' ? {} : { sort: sort === 'updated' ? 'updated' : 'stars', order: 'desc' }), per_page: '12', page: String(page) });
-    const response = await fetch(`https://api.github.com/search/repositories?${params}`, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(12000) });
+    const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
+    if (typeof window === 'undefined') headers['User-Agent'] = 'KaliScope-Catalogue/1.0';
+    const response = await fetch(`https://api.github.com/search/repositories?${params}`, { headers, signal: AbortSignal.timeout(12000) });
     const remaining = response.headers.get('x-ratelimit-remaining');
     if (!response.ok) {
       const reset = response.headers.get('x-ratelimit-reset');
