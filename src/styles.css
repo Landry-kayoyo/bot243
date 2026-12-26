@@ -1060,10 +1060,14 @@ h2 {
 
 .demo-item + .demo-item {
   margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
 }
 
 .demo-item img,
-.demo-item video {
+.demo-item video,
+.demo-embed {
+  width: 100%;
   max-width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
@@ -1073,6 +1077,109 @@ h2 {
   border: 1px solid var(--border);
   margin-bottom: 12px;
   background: var(--background);
+}
+
+.demo-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.demo-note {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  margin: 0 0 10px;
+}
+
+/* README Translation Bar */
+.readme-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.readme-translate-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--background-elevated);
+}
+
+.translate-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.translate-select {
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  outline-offset: 2px;
+}
+
+.translate-select:focus-visible {
+  outline: 2px solid var(--primary);
+}
+
+.translate-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--foreground);
+  margin-left: auto;
+}
+
+.translate-reset:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.translate-progress {
+  padding: 4px 0;
+}
+
+.translate-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.translate-error button {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-radius: 8px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
 }
 
 /* Progress Bars */

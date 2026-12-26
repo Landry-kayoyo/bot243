@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import {
   ArrowLeft,
   Download,
@@ -12,6 +13,8 @@ import {
   HardDrive,
   Link2,
   BookOpen,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -40,7 +43,7 @@ import {
   dateText,
 } from '@/components/catalogue-ui';
 import { useApp } from '@/components/catalogue-state';
-import { Readme, findDemos } from '@/components/project-readme';
+import { Readme, findDemos, getEmbedUrl } from '@/components/project-readme';
 
 export const Route = createFileRoute('/projet/$proprietaire/$depot')({
   validateSearch: (s: Record<string, unknown>): { tab?: string } =>
@@ -65,6 +68,7 @@ function Project() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { setDownload, lastSearch, favorites } = useApp();
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const cachedRepo =
     findCachedRepository(queryClient, proprietaire, depot) ??
@@ -290,7 +294,7 @@ function Project() {
                     <BookOpen size={14} />
                     <span>{readme.data.path}</span>
                   </div>
-                  <Readme content={readme.data.content} path={readme.data.path} repo={repo} />
+                  <Readme content={readme.data.content} path={readme.data.path} repo={repo} translatable />
                 </>
               )
             )}
@@ -304,21 +308,63 @@ function Project() {
                 Ce projet ne fournit pas de démo publique détectable dans son README.
               </EmptyState>
             ) : (
-              demos.map((url) => (
-                <div className="demo-item" key={url}>
-                  {/\.gif(\?|$)/i.test(url) ? (
-                    <img src={url} alt={`Démo de ${repo.name}`} loading="lazy" width="640" height="360" />
-                  ) : /\.(mp4|webm)(\?|$)/i.test(url) ? (
-                    <video src={url} controls preload="none" />
-                  ) : null}
-                  <Button variant="outline" asChild>
-                    <a href={url} target="_blank" rel="noopener noreferrer">
-                      {url === safeUrl(repo.homepage) ? 'Site officiel' : 'Ouvrir la démo'}
-                      <ExternalLink />
-                    </a>
-                  </Button>
-                </div>
-              ))
+              demos.map((url) => {
+                const isGif = /\.gif(\?|$)/i.test(url);
+                const isVideo = /\.(mp4|webm)(\?|$)/i.test(url);
+                const embed = getEmbedUrl(url);
+                const isPreviewing = previewUrl === url;
+                const canInlinePreview = !isGif && !isVideo && !embed;
+
+                return (
+                  <div className="demo-item" key={url}>
+                    {isGif && (
+                      <img src={url} alt={`Démo de ${repo.name}`} loading="lazy" width="640" height="360" />
+                    )}
+                    {isVideo && <video src={url} controls preload="none" />}
+                    {embed && (
+                      <iframe
+                        className="demo-embed"
+                        src={embed}
+                        title={`Démo vidéo de ${repo.name}`}
+                        loading="lazy"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    )}
+                    {canInlinePreview && isPreviewing && (
+                      <>
+                        <iframe
+                          className="demo-embed"
+                          src={url}
+                          title={`Aperçu de ${repo.name}`}
+                          sandbox="allow-scripts allow-same-origin allow-popups"
+                          loading="lazy"
+                        />
+                        <p className="demo-note">
+                          Si le site refuse l’affichage intégré, utilisez « Ouvrir directement ».
+                        </p>
+                      </>
+                    )}
+                    <div className="demo-actions">
+                      {canInlinePreview && (
+                        <Button
+                          variant="default"
+                          onClick={() => setPreviewUrl(isPreviewing ? null : url)}
+                        >
+                          {isPreviewing ? <EyeOff size={15} /> : <Eye size={15} />}
+                          {isPreviewing ? 'Fermer l’aperçu' : 'Prévisualiser ici'}
+                        </Button>
+                      )}
+                      <Button variant="outline" asChild>
+                        <a href={url} target="_blank" rel="noopener noreferrer">
+                          {url === safeUrl(repo.homepage) ? 'Ouvrir le site officiel' : 'Ouvrir directement'}
+                          <ExternalLink />
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })
             )}
           </>
         )}

@@ -111,8 +111,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (save('kaliscope-downloads', next)) setHistory(next);
     const a = document.createElement('a');
     a.href = entry.url;
-    a.target = '_blank';
+    a.download = entry.filename;
     a.rel = 'noopener noreferrer';
+    a.style.display = 'none';
     document.body.append(a);
     a.click();
     a.remove();
