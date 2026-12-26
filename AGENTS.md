@@ -33,3 +33,5 @@ use the editor.
 - Keep GitHub discovery unauthenticated and use only the public API; this app deliberately needs no accounts, database, connector or secret.
 - Store favorites only in browser localStorage, as explicitly required, and keep search, language, pagination and collection view in URL search parameters so discovery is shareable.
 - Generate repository downloads from the actual default branch with GitHub codeload, rather than assuming a branch name or executing code.
+
+- Keep reusable catalogue controls and browser-owned state in src/components/catalogue-ui.tsx and catalogue-state.tsx, and public GitHub queries in src/lib/github.ts, so every page shares safe downloads and cached requests.

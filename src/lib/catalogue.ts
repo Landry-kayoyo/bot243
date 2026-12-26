@@ -3,7 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 export interface Repository {
   id: number; name: string; full_name: string; description: string | null;
   stargazers_count: number; language: string | null; license: { spdx_id: string; name: string } | null;
-  updated_at: string; html_url: string; default_branch: string; archived: boolean; topics?: string[];
+  updated_at: string; html_url: string; default_branch: string; archived: boolean; topics?: string[]; size?: number; open_issues_count?: number; created_at?: string; pushed_at?: string; homepage?: string | null;
 }
 export interface SearchResult { items: Repository[]; total: number; error: string | null; remaining: string | null }
 export const languages = ['Python', 'Go', 'Rust', 'C', 'C++', 'JavaScript', 'TypeScript', 'Shell', 'Java', 'Ruby'];
@@ -24,9 +24,9 @@ export function csvFor(repos: Repository[]) {
   const rows = repos.map(r => [r.full_name, r.description, r.stargazers_count, r.language, hasLicense(r) ? r.license?.spdx_id : 'Licence non détectée', r.updated_at, r.html_url, archiveUrl(r)]);
   return '\uFEFF' + [['Dépôt', 'Description', 'Étoiles', 'Langage', 'Licence', 'Dernière mise à jour', 'GitHub', 'Téléchargement ZIP'], ...rows].map(row => row.map(cell).join(';')).join('\r\n');
 }
-export async function searchRepositories(subject: string, language: string, page: number): Promise<SearchResult> {
+export async function searchRepositories(subject: string, language: string, page: number, sort = 'stars'): Promise<SearchResult> {
   try {
-    const params = new URLSearchParams({ q: buildQuery(subject, language), sort: 'stars', order: 'desc', per_page: '12', page: String(page) });
+    const params = new URLSearchParams({ q: buildQuery(subject, language), ...(sort === 'relevance' ? {} : { sort: sort === 'updated' ? 'updated' : 'stars', order: 'desc' }), per_page: '12', page: String(page) });
     const response = await fetch(`https://api.github.com/search/repositories?${params}`, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(12000) });
     const remaining = response.headers.get('x-ratelimit-remaining');
     if (!response.ok) {

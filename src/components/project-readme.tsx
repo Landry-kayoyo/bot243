@@ -1,0 +1,13 @@
+import { useEffect, useState, useRef } from 'react';
+import { marked } from 'marked';
+import { toast } from 'sonner';
+import { type Repository } from '@/lib/catalogue';
+import { safeUrl } from '@/lib/github';
+export function resolveReadmeUrl(url:string,repo:Repository,path:string,image:boolean){const base=`https://${image?'raw.githubusercontent.com':'github.com'}/${repo.full_name}/${image?'':'blob/'}${repo.default_branch}/${path.substring(0,path.lastIndexOf('/')+1)}`;try{return safeUrl(new URL(url,base).href);}catch{return null;}}
+export function Readme({content,path='',repo}:{content:string;path?:string;repo:Repository}){
+ const[html,setHtml]=useState('');const root=useRef<HTMLDivElement>(null);
+ useEffect(()=>{let active=true;void import('dompurify').then(({default:purify})=>{const raw=marked.parse(content,{async:false,gfm:true});const clean=purify.sanitize(raw,{USE_PROFILES:{html:true},FORBID_TAGS:['iframe','video','audio','form','input','button','style'],FORBID_ATTR:['style']});const doc=new DOMParser().parseFromString(clean,'text/html');doc.querySelectorAll('a').forEach(a=>{const href=a.getAttribute('href')??'';if(href.startsWith('#'))return;const url=resolveReadmeUrl(href,repo,path,false);if(url){a.setAttribute('href',url);a.setAttribute('target','_blank');a.setAttribute('rel','noopener noreferrer');}else a.removeAttribute('href');});doc.querySelectorAll('img').forEach(img=>{const url=resolveReadmeUrl(img.getAttribute('src')??'',repo,path,true);if(url){img.src=url;img.loading='lazy';}else img.remove();});if(active)setHtml(purify.sanitize(doc.body.innerHTML,{ADD_ATTR:['target']}));});return()=>{active=false;};},[content,path,repo]);
+ useEffect(()=>{const el=root.current;if(!el)return;el.querySelectorAll('pre').forEach(pre=>{const button=document.createElement('button');button.className='copy-code';button.textContent='Copier';button.setAttribute('aria-label','Copier ce code');button.onclick=()=>{void navigator.clipboard.writeText(pre.querySelector('code')?.textContent??'').then(()=>toast.success('Code copié')).catch(()=>toast.error('Copie bloquée par le navigateur.'));};pre.append(button);});return()=>{el.querySelectorAll('.copy-code').forEach(b=>b.remove());};},[html]);
+ return <div className="readme" ref={root} dangerouslySetInnerHTML={{__html:html}}/>;
+}
+export function findDemos(content:string,repo:Repository){const urls=content.match(/https?:\/\/[^\s<>"')\]]+/g)??[];const home=safeUrl(repo.homepage);return [...new Set([...(home?[home]:[]),...urls.filter(u=>/\.(gif|mp4|webm)(\?|$)|youtu\.be\/|youtube\.com\/watch|vimeo\.com\//i.test(u)).map(u=>resolveReadmeUrl(u,repo,'',true)).filter((u):u is string=>Boolean(u))])].slice(0,16);}

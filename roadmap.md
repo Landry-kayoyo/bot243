@@ -1,4 +1,6 @@
 # Travail en cours
-- [x] Interface française adaptée au mobile et recherche GitHub publique.
-- [x] Favoris locaux, téléchargements directs et export CSV.
-- [x] Vérifications de la recherche, des erreurs et des téléchargements : 9 tests réussis, parcours navigateur ordinateur/mobile, CSV et ZIP réel téléchargés.
+- [ ] Composants réutilisables et thèmes mobile/ordinateur.
+- [ ] Recherche préservée, tris, chargement progressif et liens GitHub.
+- [ ] Détails, README sécurisé, démos, versions et infos.
+- [ ] Confirmation et historique local des téléchargements.
+- [ ] Tests et vérification des parcours.
