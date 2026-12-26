@@ -10,7 +10,14 @@ import {
   Network,
   Globe,
   ChevronDown,
-  Sparkles,
+  LayoutGrid,
+  List,
+  Radar,
+  Cloud,
+  Bug,
+  Terminal,
+  Clock,
+  Bookmark,
 } from 'lucide-react';
 import { csvFor, searchRepositories } from '@/lib/catalogue';
 import { resultsQuery, parseGithubLink, isLink, detailQuery, fileSize, metadata } from '@/lib/github';
@@ -18,13 +25,15 @@ import { buildRecommendations, DISCOVERY_TOPICS } from '@/lib/recommendations';
 import {
   Button,
   Badge,
-  FilterChip,
   SearchBar,
   Filters,
   ProjectCard,
+  ProjectListRow,
+  RecommendationCarousel,
   ErrorState,
   EmptyState,
   Skeleton,
+  dateText,
 } from '@/components/catalogue-ui';
 import { useApp } from '@/components/catalogue-state';
 
@@ -35,14 +44,16 @@ export const Route = createFileRoute('/')({
     ...(typeof s['q'] === 'string' && s['q'] ? { q: s['q'] } : {}),
     ...(typeof s['language'] === 'string' && s['language'] ? { language: s['language'] } : {}),
     ...(Number(s['page']) > 1 ? { page: Math.min(84, Math.floor(Number(s['page']))) } : {}),
-    ...(s['sort'] === 'updated' || s['sort'] === 'relevance' ? { sort: s['sort'] } : {}),
+    ...(s['sort'] === 'updated' || s['sort'] === 'relevance' || s['sort'] === 'name'
+      ? { sort: s['sort'] }
+      : {}),
     ...(s['view'] === 'favorites' ? { view: 'favorites' } : {}),
   }),
   loaderDeps: ({ search }) => ({
     q: search.q ?? '',
     language: search.language ?? '',
     page: search.page ?? 1,
-    sort: search.sort ?? 'stars',
+    sort: search.sort === 'name' ? 'stars' : (search.sort ?? 'stars'),
     skip: search.view === 'favorites',
   }),
   loader: ({ context, deps }) =>
@@ -51,8 +62,8 @@ export const Route = createFileRoute('/')({
     ),
   head: () =>
     metadata(
-      'Recherche',
-      'Recherchez des projets open source de cybersécurité sur GitHub, enregistrez vos favoris et téléchargez le code.',
+      'Accueil',
+      'Explorez les outils open source de cybersécurité, retrouvez vos projets et téléchargez le code directement depuis GitHub.',
     ),
   pendingComponent: Skeleton,
   errorComponent: ({ error }) => <ErrorState error={error} />,
@@ -60,12 +71,15 @@ export const Route = createFileRoute('/')({
   component: Catalogue,
 });
 
-const subjects = [
-  { name: 'osint', icon: Search, q: 'osint' },
-  { name: 'forensics', icon: ShieldCheck, q: 'forensics' },
-  { name: 'réseau', icon: Network, q: 'network security' },
-  { name: 'web', icon: Globe, q: 'web security' },
-  { name: 'firewall', icon: ShieldCheck, q: 'firewall' },
+const CATEGORIES = [
+  { name: 'OSINT', icon: Search, q: 'osint' },
+  { name: 'Forensics', icon: ShieldCheck, q: 'forensics' },
+  { name: 'Réseau', icon: Network, q: 'network security' },
+  { name: 'Web', icon: Globe, q: 'web security' },
+  { name: 'Firewall', icon: Terminal, q: 'firewall' },
+  { name: 'Recon', icon: Radar, q: 'recon' },
+  { name: 'Cloud', icon: Cloud, q: 'cloud security' },
+  { name: 'Malware', icon: Bug, q: 'malware analysis' },
 ];
 
 function Catalogue() {
@@ -89,10 +103,12 @@ function Catalogue() {
     addSearchHistory,
   } = useApp();
 
+  const apiSort = sort === 'name' ? 'stars' : sort;
   const { data, isFetching, refetch } = useSuspenseQuery(
-    resultsQuery(q, language, page, sort, isLink(q) || search.view === 'favorites'),
+    resultsQuery(q, language, page, apiSort, isLink(q) || search.view === 'favorites'),
   );
   const [input, setInput] = useState(q);
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => setInput(q), [q]);
   useEffect(() => {
@@ -125,6 +141,22 @@ function Catalogue() {
     }
   };
 
+  const rawItems =
+    search.view === 'favorites'
+      ? favorites.filter(
+          (r) =>
+            (!language || r.language === language) &&
+            (!q || r.full_name.toLowerCase().includes(q.toLowerCase())),
+        )
+      : data.items;
+
+  const items = useMemo(() => {
+    if (sort === 'name') {
+      return [...rawItems].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    }
+    return rawItems;
+  }, [rawItems, sort]);
+
   const exportCsv = () => {
     const url = URL.createObjectURL(new Blob([csvFor(items)], { type: 'text/csv;charset=utf-8;' }));
     const a = document.createElement('a');
@@ -134,16 +166,6 @@ function Catalogue() {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
 
-  const items =
-    search.view === 'favorites'
-      ? favorites.filter(
-          (r) =>
-            (!language || r.language === language) &&
-            (!q || r.full_name.toLowerCase().includes(q.toLowerCase())),
-        )
-      : data.items;
-
-  // Build positive topic weights from viewed, favorited, and downloaded repos
   const positiveTopics = useMemo(() => {
     const map = new Map<string, number>();
     const add = (topics: string[] | undefined, weight: number) => {
@@ -158,11 +180,12 @@ function Catalogue() {
     return map;
   }, [viewedRepos, favorites, history]);
 
-  const negativeTopics = useMemo(() => {
-    return new Map<string, number>(Object.entries(dismissed.topics));
-  }, [dismissed.topics]);
+  const negativeTopics = useMemo(
+    () => new Map<string, number>(Object.entries(dismissed.topics)),
+    [dismissed.topics],
+  );
 
-  const showRecommendations = !q && !language && search.view !== 'favorites' && page === 1;
+  const isHomeDefault = !q && !language && search.view !== 'favorites' && page === 1;
   const discoveryTopic = useMemo(() => {
     const idx = new Date().getDate() % DISCOVERY_TOPICS.length;
     return DISCOVERY_TOPICS[idx] ?? 'osint';
@@ -171,14 +194,14 @@ function Catalogue() {
   const discoveryQuery = useQuery({
     queryKey: ['discovery', discoveryTopic],
     queryFn: () => searchRepositories(`topic:${discoveryTopic}`, '', 1, 'stars'),
-    enabled: showRecommendations,
+    enabled: isHomeDefault,
     staleTime: 600_000,
     retry: false,
     refetchOnWindowFocus: false,
   });
 
   const recommended = useMemo(() => {
-    if (!showRecommendations || data.items.length === 0) return [];
+    if (!isHomeDefault || data.items.length === 0) return [];
     return buildRecommendations(
       data.items,
       discoveryQuery.data?.items ?? [],
@@ -191,7 +214,15 @@ function Catalogue() {
       9,
       2,
     );
-  }, [showRecommendations, data.items, discoveryQuery.data?.items, positiveTopics, negativeTopics, dismissed.ids, seenCounts]);
+  }, [
+    isHomeDefault,
+    data.items,
+    discoveryQuery.data?.items,
+    positiveTopics,
+    negativeTopics,
+    dismissed.ids,
+    seenCounts,
+  ]);
 
   useEffect(() => {
     if (recommended.length > 0 && typeof window !== 'undefined') {
@@ -203,20 +234,29 @@ function Catalogue() {
     }
   }, [recommended, markSeen]);
 
+  const recentPreview = viewedRepos.slice(0, 8);
+  const myProjectsPreview = favorites.slice(0, 6);
+
   return (
     <>
-      <div className="page-title">
-        <div>
+      {/* 1. Introduction concise */}
+      <section className="hero-intro" aria-label="Présentation">
+        <div className="hero-intro-text">
           <span className="section-kicker">CATALOGUE OPEN SOURCE</span>
-          <h1>Recherche</h1>
+          <h1>Outils & projets cybersécurité</h1>
+          <p>
+            Recherchez des dépôts GitHub publics, sauvegardez vos projets favoris et téléchargez
+            leurs archives en un clic.
+          </p>
         </div>
         <span className="live-label">
           <i />
           GitHub en direct
         </span>
-      </div>
+      </section>
 
-      <section className="search-section" aria-label="Recherche de projets">
+      {/* 2. Barre de recherche globale */}
+      <section className="search-section" aria-label="Recherche globale">
         <SearchBar
           value={input}
           onChange={setInput}
@@ -224,21 +264,6 @@ function Catalogue() {
           loading={isFetching}
           enableHistory
         />
-        <div className="quick-filters">
-          {subjects.map(({ name, icon: Icon, q: subject }) => (
-            <FilterChip
-              key={name}
-              active={q === subject}
-              onClick={() => {
-                addSearchHistory(subject);
-                void update({ q: subject, page: undefined });
-              }}
-            >
-              <Icon size={16} />
-              {name}
-            </FilterChip>
-          ))}
-        </div>
       </section>
 
       {isLink(input) && !link && (
@@ -285,67 +310,222 @@ function Catalogue() {
         </section>
       )}
 
-      <Filters
-        language={language}
-        sort={sort}
-        onLanguage={(v) => void update({ language: v || undefined, page: undefined })}
-        onSort={(v) => void update({ sort: v === 'stars' ? undefined : v, page: undefined })}
-      />
+      {/* 3. Recommandé pour vous (Carrousel moderne) */}
+      {isHomeDefault && recommended.length > 0 && (
+        <section className="home-section" aria-label="Recommandé pour vous">
+          <RecommendationCarousel items={recommended} onDismiss={dismissRepo} />
+        </section>
+      )}
 
-      {showRecommendations && recommended.length > 0 && (
-        <section className="recommended-section" aria-label="Recommandations pour vous">
-          <div className="results-title">
+      {/* 4. Mes projets (Identité éditoriale distincte) */}
+      {isHomeDefault && (
+        <section className="home-section" aria-label="Mes projets">
+          <div className="home-section-head">
             <h2>
-              <Sparkles size={16} className="inline-sparkle" />
-              Recommandé pour vous
-              <span>{recommended.length}</span>
+              Mes projets
+              <span className="home-section-count">{favorites.length}</span>
+            </h2>
+            {favorites.length > 0 && (
+              <Link to="/favoris" className="section-more-link">
+                Voir tout
+                <ArrowUpRight size={14} />
+              </Link>
+            )}
+          </div>
+
+          {myProjectsPreview.length > 0 ? (
+            <div className="my-projects-strip">
+              {myProjectsPreview.map((repo) => {
+                const [owner = '', depot = ''] = repo.full_name.split('/');
+                return (
+                  <article className="editorial-project-card" key={repo.id}>
+                    <div className="editorial-project-head">
+                      <div>
+                        <h3>
+                          <Link
+                            to="/projet/$proprietaire/$depot"
+                            params={{ proprietaire: owner, depot }}
+                          >
+                            {repo.name}
+                          </Link>
+                        </h3>
+                        <span className="editorial-project-owner">{owner}</span>
+                      </div>
+                      <Bookmark size={15} fill="currentColor" style={{ color: 'var(--primary)' }} />
+                    </div>
+                    <p className="editorial-project-desc">
+                      {repo.description ?? 'Projet enregistré dans votre collection locale.'}
+                    </p>
+                    <div className="editorial-project-meta">
+                      <span>
+                        {repo.default_branch} · {dateText(repo.updated_at)}
+                      </span>
+                      <Link
+                        className="detail-link"
+                        to="/projet/$proprietaire/$depot"
+                        params={{ proprietaire: owner, depot }}
+                      >
+                        Ouvrir
+                        <ArrowUpRight size={13} />
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="my-projects-empty">
+              <span>
+                Aucun projet enregistré pour l’instant. Cliquez sur le marque-page d’un dépôt pour le
+                retrouver ici.
+              </span>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 5. Récemment utilisés */}
+      {isHomeDefault && recentPreview.length > 0 && (
+        <section className="home-section" aria-label="Récemment consultés">
+          <div className="home-section-head">
+            <h2>
+              <Clock size={15} style={{ color: 'var(--muted-foreground)' }} />
+              Récemment consultés
             </h2>
           </div>
-          <div className="project-grid">
-            {recommended.map((item) => (
-              <ProjectCard
-                key={item.repo.id}
-                repo={item.repo}
-                reason={item.reason}
-                isDiscovery={item.isDiscovery}
-                onDismiss={() => dismissRepo(item.repo)}
-              />
-            ))}
+          <div className="recent-strip">
+            {recentPreview.map((repo) => {
+              const [owner = '', depot = ''] = repo.full_name.split('/');
+              return (
+                <Link
+                  key={repo.id}
+                  to="/projet/$proprietaire/$depot"
+                  params={{ proprietaire: owner, depot }}
+                  className="recent-chip"
+                >
+                  <span className="recent-chip-icon">
+                    <ShieldCheck size={14} />
+                  </span>
+                  <span className="recent-chip-text">
+                    <strong>{repo.name}</strong>
+                    <small>{owner}</small>
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
 
-      <div className="results-title">
-        <h2>
-          {q && !isLink(q) ? `Résultats pour « ${q} »` : 'Projets à découvrir'}
-          <span>{new Intl.NumberFormat('fr-FR').format(data.total)}</span>
-        </h2>
-        <Button variant="ghost" disabled={!items.length} onClick={exportCsv}>
-          <Download size={16} />
-          <span>Exporter CSV</span>
-        </Button>
-      </div>
-
-      {data.error && <ErrorState error={data.error} onRetry={() => void refetch()} />}
-      {!data.error && !items.length && !isLink(q) && (
-        <EmptyState>Essayez un autre sujet ou choisissez tous les langages.</EmptyState>
-      )}
-
-      <div className="project-grid" aria-busy={isFetching}>
-        {items.map((r) => (
-          <ProjectCard key={r.id} repo={r} />
-        ))}
-      </div>
-
-      {!isLink(q) && items.length > 0 && page * 12 < Math.min(data.total, 1000) && (
-        <div className="load-more">
-          <Button variant="outline" loading={isFetching} onClick={() => void update({ page: page + 1 })}>
-            Charger plus
-            <ChevronDown />
-          </Button>
-          <small>{items.length} projets affichés</small>
+      {/* 6. Explorer les catégories */}
+      <section className="home-section" aria-label="Explorer les catégories">
+        <div className="home-section-head">
+          <h2>Explorer les catégories</h2>
+          {q && (
+            <button
+              type="button"
+              className="section-more-link"
+              style={{ border: 0, background: 'none', padding: 0, minHeight: 0 }}
+              onClick={() => void update({ q: undefined, page: undefined })}
+            >
+              Réinitialiser
+            </button>
+          )}
         </div>
-      )}
+        <div className="categories-grid">
+          {CATEGORIES.map(({ name, icon: Icon, q: subject }) => (
+            <button
+              key={name}
+              type="button"
+              className={`category-card ${q === subject ? 'is-active' : ''}`}
+              onClick={() => {
+                addSearchHistory(subject);
+                void update({ q: subject, page: undefined });
+              }}
+            >
+              <span className="category-card-icon">
+                <Icon size={16} />
+              </span>
+              <span>{name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 7. Tous les outils (Catalogue principal) */}
+      <section className="home-section" aria-label="Tous les outils">
+        <Filters
+          language={language}
+          sort={sort}
+          onLanguage={(v) => void update({ language: v || undefined, page: undefined })}
+          onSort={(v) => void update({ sort: v === 'stars' ? undefined : v, page: undefined })}
+        />
+
+        <div className="catalog-toolbar">
+          <div className="results-title" style={{ marginBottom: 0 }}>
+            <h2>
+              {q && !isLink(q) ? `Résultats pour « ${q} »` : 'Tous les outils'}
+              <span>{new Intl.NumberFormat('fr-FR').format(data.total)}</span>
+            </h2>
+          </div>
+
+          <div className="catalog-toolbar-right">
+            <div className="view-toggle" role="group" aria-label="Mode d’affichage">
+              <button
+                type="button"
+                className={viewMode === 'grid' ? 'is-active' : ''}
+                aria-label="Affichage en grille"
+                aria-pressed={viewMode === 'grid'}
+                onClick={() => setViewMode('grid')}
+              >
+                <LayoutGrid size={15} />
+              </button>
+              <button
+                type="button"
+                className={viewMode === 'list' ? 'is-active' : ''}
+                aria-label="Affichage en liste"
+                aria-pressed={viewMode === 'list'}
+                onClick={() => setViewMode('list')}
+              >
+                <List size={15} />
+              </button>
+            </div>
+            <Button variant="ghost" disabled={!items.length} onClick={exportCsv}>
+              <Download size={15} />
+              <span>CSV</span>
+            </Button>
+          </div>
+        </div>
+
+        {data.error && <ErrorState error={data.error} onRetry={() => void refetch()} />}
+        {!data.error && !items.length && !isLink(q) && (
+          <EmptyState>Essayez un autre sujet ou choisissez tous les langages.</EmptyState>
+        )}
+
+        {viewMode === 'grid' ? (
+          <div className="project-grid" aria-busy={isFetching}>
+            {items.map((r) => (
+              <ProjectCard key={r.id} repo={r} />
+            ))}
+          </div>
+        ) : (
+          <div className="project-list" aria-busy={isFetching}>
+            {items.map((r) => (
+              <ProjectListRow key={r.id} repo={r} />
+            ))}
+          </div>
+        )}
+
+        {!isLink(q) && items.length > 0 && page * 12 < Math.min(data.total, 1000) && (
+          <div className="load-more">
+            <Button variant="outline" loading={isFetching} onClick={() => void update({ page: page + 1 })}>
+              Charger plus
+              <ChevronDown />
+            </Button>
+            <small>{items.length} projets affichés</small>
+          </div>
+        )}
+      </section>
     </>
   );
 }

@@ -14,6 +14,8 @@ import {
   Clock,
   Trash2,
   EyeOff,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Button as BaseButton, type ButtonProps } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
@@ -609,5 +611,230 @@ export function ConfirmDialog({
         {children}
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function ProjectListRow({ repo }: { repo: Repository }) {
+  const { setDownload } = useApp();
+  const [owner = '', depot = ''] = repo.full_name.split('/');
+  return (
+    <article className="project-list-row" aria-label={repo.full_name}>
+      <div className="project-list-icon">
+        <ShieldCheck size={17} />
+      </div>
+      <div className="project-list-body">
+        <div className="project-list-title">
+          <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
+            {repo.name}
+          </Link>
+          <span className="project-list-owner">{owner}</span>
+        </div>
+        {repo.description && <p className="project-list-desc">{repo.description}</p>}
+        <div className="project-list-meta">
+          <span>
+            <Star size={11} />
+            {new Intl.NumberFormat('fr-FR').format(repo.stargazers_count)}
+          </span>
+          <span>
+            <i className="lang-dot" style={{ background: languageColor(repo.language) }} />
+            {repo.language ?? 'Non précisé'}
+          </span>
+          <span>{hasLicense(repo) ? repo.license?.spdx_id : 'Sans licence'}</span>
+        </div>
+      </div>
+      <div className="project-list-actions">
+        <FavoriteButton repo={repo} />
+        <Button
+          variant="secondary"
+          size="icon"
+          aria-label={`Télécharger ${repo.name}`}
+          onClick={() => setDownload(repo)}
+        >
+          <Download size={15} />
+        </Button>
+      </div>
+    </article>
+  );
+}
+
+export interface CarouselItem {
+  repo: Repository;
+  reason?: string;
+  isDiscovery?: boolean;
+}
+
+export function RecommendationCarousel({
+  items,
+  onDismiss,
+}: {
+  items: CarouselItem[];
+  onDismiss?: (repo: Repository) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  const scrollToSlide = (index: number) => {
+    const track = trackRef.current;
+    if (!track || !items.length) return;
+    const bounded = ((index % items.length) + items.length) % items.length;
+    const child = track.children[bounded] as HTMLElement | undefined;
+    if (child) {
+      track.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
+      setActiveIndex(bounded);
+    }
+  };
+
+  useEffect(() => {
+    if (items.length <= 1 || paused) return;
+    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => {
+        const next = (prev + 1) % items.length;
+        const track = trackRef.current;
+        const child = track?.children[next] as HTMLElement | undefined;
+        if (track && child) {
+          track.scrollTo({ left: child.offsetLeft, behavior: 'smooth' });
+        }
+        return next;
+      });
+    }, 5200);
+    return () => window.clearInterval(timer);
+  }, [items.length, paused]);
+
+  const handleScroll = () => {
+    const track = trackRef.current;
+    if (!track || !track.children.length) return;
+    const first = track.children[0] as HTMLElement;
+    const step = first.offsetWidth + 14;
+    if (step > 0) {
+      const idx = Math.round(track.scrollLeft / step);
+      setActiveIndex(Math.max(0, Math.min(items.length - 1, idx)));
+    }
+  };
+
+  if (!items.length) return null;
+
+  return (
+    <div
+      className="carousel-root"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+    >
+      <div className="home-section-head">
+        <h2>
+          Recommandé pour vous
+          <span className="home-section-count">{items.length}</span>
+        </h2>
+        <div className="carousel-controls">
+          <button
+            type="button"
+            className="carousel-btn"
+            aria-label="Recommandation précédente"
+            onClick={() => scrollToSlide(activeIndex - 1)}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            className="carousel-btn"
+            aria-label="Recommandation suivante"
+            onClick={() => scrollToSlide(activeIndex + 1)}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="carousel-track"
+        ref={trackRef}
+        onScroll={handleScroll}
+        role="region"
+        aria-label="Carrousel des recommandations"
+      >
+        {items.map(({ repo, reason, isDiscovery }) => {
+          const [owner = '', depot = ''] = repo.full_name.split('/');
+          return (
+            <article className="carousel-slide" key={repo.id}>
+              <div className="carousel-slide-head">
+                <div className="carousel-slide-meta">
+                  <div className="carousel-slide-icon">
+                    <ShieldCheck size={15} />
+                  </div>
+                  <span className="carousel-slide-owner">{owner}</span>
+                </div>
+                {onDismiss && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="dismiss-btn"
+                    title="Pas intéressé"
+                    aria-label={`Pas intéressé par ${repo.name}`}
+                    onClick={() => onDismiss(repo)}
+                  >
+                    <EyeOff size={14} />
+                  </Button>
+                )}
+              </div>
+
+              <h3>
+                <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
+                  {repo.name}
+                </Link>
+              </h3>
+
+              {reason && (
+                <div className={`card-reason ${isDiscovery ? 'is-discovery' : ''}`}>
+                  <span>{reason}</span>
+                </div>
+              )}
+
+              <p className="carousel-slide-desc">
+                {repo.description ?? 'Outil open source disponible sur GitHub.'}
+              </p>
+
+              <div className="carousel-slide-footer">
+                <div className="carousel-slide-tags">
+                  <i className="lang-dot" style={{ background: languageColor(repo.language) }} />
+                  <span>{repo.language ?? 'Autre'}</span>
+                  <span>·</span>
+                  <Star size={11} />
+                  <span>{new Intl.NumberFormat('fr-FR').format(repo.stargazers_count)}</span>
+                </div>
+                <Link
+                  className="detail-link"
+                  to="/projet/$proprietaire/$depot"
+                  params={{ proprietaire: owner, depot }}
+                >
+                  Détails
+                  <ArrowUpRight size={14} />
+                </Link>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {items.length > 1 && (
+        <div className="carousel-dots" aria-label="Indicateurs du carrousel">
+          {items.map((item, idx) => (
+            <button
+              key={item.repo.id}
+              type="button"
+              className={`carousel-dot ${idx === activeIndex ? 'is-active' : ''}`}
+              aria-label={`Aller à la recommandation ${idx + 1}`}
+              onClick={() => scrollToSlide(idx)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
