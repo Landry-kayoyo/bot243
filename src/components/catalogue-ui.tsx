@@ -317,6 +317,12 @@ export function ProjectCard({
   const [owner = '', depot = ''] = repo.full_name.split('/');
   return (
     <article className={`project-card ${isDiscovery ? 'project-card-discovery' : ''}`} aria-label={repo.full_name}>
+      <Link
+        className="project-card-hitarea"
+        to="/projet/$proprietaire/$depot"
+        params={{ proprietaire: owner, depot }}
+        aria-label={`Ouvrir les détails de ${repo.full_name}`}
+      />
       <div className="card-heading">
         <div className="project-symbol">
           <ShieldCheck size={18} />
@@ -619,6 +625,12 @@ export function ProjectListRow({ repo }: { repo: Repository }) {
   const [owner = '', depot = ''] = repo.full_name.split('/');
   return (
     <article className="project-list-row" aria-label={repo.full_name}>
+      <Link
+        className="project-card-hitarea"
+        to="/projet/$proprietaire/$depot"
+        params={{ proprietaire: owner, depot }}
+        aria-label={`Ouvrir les détails de ${repo.full_name}`}
+      />
       <div className="project-list-icon">
         <ShieldCheck size={17} />
       </div>

@@ -399,6 +399,12 @@ function Project() {
 
                 return (
                   <div className="demo-item" key={url}>
+                    <div className="demo-preview-heading">
+                      <strong>
+                        {isGif ? 'Démo animée' : isVideo || embed ? 'Démo vidéo' : 'Aperçu du site'}
+                      </strong>
+                      <span>{new URL(url).hostname}</span>
+                    </div>
                     {isGif && (
                       <img src={url} alt={`Démo de ${repo.name}`} loading="lazy" width="640" height="360" />
                     )}

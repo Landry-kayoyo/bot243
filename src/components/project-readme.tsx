@@ -5,6 +5,7 @@ import { Languages, RotateCcw } from 'lucide-react';
 import { type Repository } from '@/lib/catalogue';
 import { safeUrl } from '@/lib/github';
 import { ProgressBar } from './catalogue-ui';
+import { Dialog, DialogContent, DialogTitle } from './ui/dialog';
 
 export const TRANSLATION_LANGUAGES = [
   { code: 'original', label: 'Original' },
@@ -181,9 +182,15 @@ export function Readme({
   const [translateError, setTranslateError] = useState<string | null>(null);
   const cacheRef = useRef<Map<string, string>>(new Map());
   const root = useRef<HTMLDivElement>(null);
+  const [selectedMedia, setSelectedMedia] = useState<{
+    src: string;
+    alt: string;
+    type: 'image' | 'video';
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
+    setSelectedMedia(null);
     cacheRef.current.clear();
     if (!controlledLang) setInternalLang('original');
     setTranslateError(null);
@@ -193,10 +200,10 @@ export function Readme({
       const raw = marked.parse(content, { async: false, gfm: true });
       const clean = purify.sanitize(raw, {
         USE_PROFILES: { html: true },
-        ADD_TAGS: ['picture', 'source'],
-        ADD_ATTR: ['srcset', 'media', 'type', 'loading', 'referrerpolicy'],
-        FORBID_TAGS: ['iframe', 'video', 'audio', 'form', 'input', 'button', 'style'],
-        FORBID_ATTR: ['style'],
+        ADD_TAGS: ['picture', 'source', 'video'],
+        ADD_ATTR: ['srcset', 'media', 'type', 'loading', 'referrerpolicy', 'controls', 'preload', 'playsinline'],
+        FORBID_TAGS: ['iframe', 'audio', 'form', 'input', 'button', 'style'],
+        FORBID_ATTR: ['style', 'autoplay'],
       });
       const doc = new DOMParser().parseFromString(clean, 'text/html');
 
@@ -220,12 +227,50 @@ export function Readme({
           img.setAttribute('src', url);
           img.setAttribute('loading', 'lazy');
           img.setAttribute('referrerpolicy', 'no-referrer');
+          img.setAttribute('role', 'button');
+          img.setAttribute('tabindex', '0');
+          img.setAttribute('aria-label', `Agrandir : ${img.getAttribute('alt') || 'image du README'}`);
         } else {
           img.remove();
         }
       });
 
+      doc.querySelectorAll('video').forEach((video) => {
+        const src = video.getAttribute('src');
+        if (src) {
+          const url = resolveReadmeUrl(src, repo, path, true);
+          if (url) video.setAttribute('src', url);
+          else video.removeAttribute('src');
+        }
+        const poster = video.getAttribute('poster');
+        if (poster) {
+          const url = resolveReadmeUrl(poster, repo, path, true);
+          if (url) video.setAttribute('poster', url);
+          else video.removeAttribute('poster');
+        }
+        video.querySelectorAll('source').forEach((source) => {
+          const sourceUrl = source.getAttribute('src') ?? '';
+          const url = resolveReadmeUrl(sourceUrl, repo, path, true);
+          if (url) source.setAttribute('src', url);
+          else source.remove();
+        });
+        video.setAttribute('controls', '');
+        video.setAttribute('preload', 'metadata');
+        video.setAttribute('playsinline', '');
+        if (!video.getAttribute('src') && !video.querySelector('source[src]')) video.remove();
+        else {
+          const expandButton = doc.createElement('button');
+          expandButton.type = 'button';
+          expandButton.className = 'readme-media-expand';
+          expandButton.dataset.previewVideo = 'true';
+          expandButton.setAttribute('aria-label', 'Ouvrir la vidéo dans un aperçu agrandi');
+          expandButton.textContent = 'Agrandir la vidéo';
+          video.after(expandButton);
+        }
+      });
+
       doc.querySelectorAll('source').forEach((source) => {
+        if (source.closest('video')) return;
         const srcset = source.getAttribute('srcset') ?? '';
         if (!srcset) return;
         const first = srcset.split(',')[0]?.trim().split(/\s+/)[0] ?? '';
@@ -238,8 +283,25 @@ export function Readme({
       });
 
       const finalHtml = purify.sanitize(doc.body.innerHTML, {
-        ADD_TAGS: ['picture', 'source'],
-        ADD_ATTR: ['target', 'rel', 'srcset', 'media', 'type', 'loading', 'referrerpolicy'],
+        ADD_TAGS: ['picture', 'source', 'video', 'button'],
+        ADD_ATTR: [
+          'target',
+          'rel',
+          'class',
+          'type',
+          'data-preview-video',
+          'srcset',
+          'media',
+          'loading',
+          'referrerpolicy',
+          'controls',
+          'preload',
+          'playsinline',
+          'role',
+          'tabindex',
+          'aria-label',
+        ],
+        FORBID_ATTR: ['autoplay'],
       });
       if (active) {
         setBaseHtml(finalHtml);
@@ -376,8 +438,49 @@ export function Readme({
         className="readme"
         ref={root}
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
+        onClick={(event) => {
+          const target = event.target;
+          if (!(target instanceof Element)) return;
+          const expandButton = target.closest<HTMLButtonElement>('button[data-preview-video]');
+          if (expandButton) {
+            const video = expandButton.previousElementSibling;
+            if (video instanceof HTMLVideoElement) {
+              const source = video.getAttribute('src') ?? video.querySelector('source')?.getAttribute('src') ?? '';
+              setSelectedMedia({ src: source, alt: 'Aperçu vidéo du README', type: 'video' });
+            }
+            return;
+          }
+          const image = target.closest('img');
+          if (!image || !root.current?.contains(image)) return;
+          event.preventDefault();
+          setSelectedMedia({
+            src: image.getAttribute('src') ?? '',
+            alt: image.getAttribute('alt') || 'Image du README',
+            type: 'image',
+          });
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          const target = event.target;
+          if (!(target instanceof HTMLImageElement)) return;
+          event.preventDefault();
+          setSelectedMedia({
+            src: target.getAttribute('src') ?? '',
+            alt: target.getAttribute('alt') || 'Image du README',
+            type: 'image',
+          });
+        }}
         dangerouslySetInnerHTML={{ __html: displayHtml }}
       />
+      <Dialog open={Boolean(selectedMedia)} onOpenChange={(open) => !open && setSelectedMedia(null)}>
+        <DialogContent className="media-lightbox">
+          <DialogTitle>{selectedMedia?.alt ?? 'Aperçu du média'}</DialogTitle>
+          {selectedMedia?.type === 'image' && <img src={selectedMedia.src} alt={selectedMedia.alt} />}
+          {selectedMedia?.type === 'video' && (
+            <video src={selectedMedia.src} controls playsInline preload="metadata" />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -17,7 +17,6 @@ import {
   Bug,
   Terminal,
   Clock,
-  Bookmark,
 } from 'lucide-react';
 import { csvFor, searchRepositories } from '@/lib/catalogue';
 import { resultsQuery, parseGithubLink, isLink, detailQuery, fileSize, metadata } from '@/lib/github';
@@ -33,7 +32,6 @@ import {
   ErrorState,
   EmptyState,
   Skeleton,
-  dateText,
 } from '@/components/catalogue-ui';
 import { useApp } from '@/components/catalogue-state';
 
@@ -235,8 +233,6 @@ function Catalogue() {
   }, [recommended, markSeen]);
 
   const recentPreview = viewedRepos.slice(0, 8);
-  const myProjectsPreview = favorites.slice(0, 6);
-
   return (
     <>
       {/* 1. Introduction concise */}
@@ -317,74 +313,7 @@ function Catalogue() {
         </section>
       )}
 
-      {/* 4. Mes projets (Identité éditoriale distincte) */}
-      {isHomeDefault && (
-        <section className="home-section" aria-label="Mes projets">
-          <div className="home-section-head">
-            <h2>
-              Mes projets
-              <span className="home-section-count">{favorites.length}</span>
-            </h2>
-            {favorites.length > 0 && (
-              <Link to="/favoris" className="section-more-link">
-                Voir tout
-                <ArrowUpRight size={14} />
-              </Link>
-            )}
-          </div>
-
-          {myProjectsPreview.length > 0 ? (
-            <div className="my-projects-strip">
-              {myProjectsPreview.map((repo) => {
-                const [owner = '', depot = ''] = repo.full_name.split('/');
-                return (
-                  <article className="editorial-project-card" key={repo.id}>
-                    <div className="editorial-project-head">
-                      <div>
-                        <h3>
-                          <Link
-                            to="/projet/$proprietaire/$depot"
-                            params={{ proprietaire: owner, depot }}
-                          >
-                            {repo.name}
-                          </Link>
-                        </h3>
-                        <span className="editorial-project-owner">{owner}</span>
-                      </div>
-                      <Bookmark size={15} fill="currentColor" style={{ color: 'var(--primary)' }} />
-                    </div>
-                    <p className="editorial-project-desc">
-                      {repo.description ?? 'Projet enregistré dans votre collection locale.'}
-                    </p>
-                    <div className="editorial-project-meta">
-                      <span>
-                        {repo.default_branch} · {dateText(repo.updated_at)}
-                      </span>
-                      <Link
-                        className="detail-link"
-                        to="/projet/$proprietaire/$depot"
-                        params={{ proprietaire: owner, depot }}
-                      >
-                        Ouvrir
-                        <ArrowUpRight size={13} />
-                      </Link>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="my-projects-empty">
-              <span>
-                Aucun projet enregistré pour l’instant. Cliquez sur le marque-page d’un dépôt pour le
-                retrouver ici.
-              </span>
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* 5. Récemment utilisés */}
+      {/* 4. Récemment utilisés */}
       {isHomeDefault && recentPreview.length > 0 && (
         <section className="home-section" aria-label="Récemment consultés">
           <div className="home-section-head">
