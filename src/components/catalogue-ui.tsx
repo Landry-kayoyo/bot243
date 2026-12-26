@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   Bookmark,
@@ -20,7 +20,7 @@ import {
 import { Button as BaseButton, type ButtonProps } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { hasLicense, type Repository, languages } from '@/lib/catalogue';
+import { hasLicense, suggestSearchTerms, type Repository, languages } from '@/lib/catalogue';
 import { useApp } from './catalogue-state';
 
 const LANGUAGE_COLORS: Record<string, string> = {
@@ -117,17 +117,23 @@ export function SearchBar({
 }) {
   const { searchHistory, removeSearchHistory, clearSearchHistory } = useApp();
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const suggestions = suggestSearchTerms(value, searchHistory);
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);
+        setActiveIndex(-1);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        setActiveIndex(-1);
+      }
     };
     document.addEventListener('mousedown', onPointerDown);
     document.addEventListener('keydown', onKey);
@@ -137,7 +143,28 @@ export function SearchBar({
     };
   }, [open]);
 
-  const showDropdown = enableHistory && open && searchHistory.length > 0;
+  const showDropdown = enableHistory && open && suggestions.length > 0;
+
+  const chooseSuggestion = (term: string) => {
+    onChange(term);
+    setOpen(false);
+    setActiveIndex(-1);
+    onSubmit(term);
+  };
+
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (!enableHistory || !showDropdown || suggestions.length === 0) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveIndex((index) => (index + 1) % suggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveIndex((index) => (index <= 0 ? suggestions.length - 1 : index - 1));
+    } else if (event.key === 'Enter' && activeIndex >= 0) {
+      event.preventDefault();
+      chooseSuggestion(suggestions[activeIndex]!);
+    }
+  };
 
   return (
     <div className="searchbar-wrap" ref={wrapRef}>
@@ -146,16 +173,27 @@ export function SearchBar({
         onSubmit={(e) => {
           e.preventDefault();
           setOpen(false);
+          setActiveIndex(-1);
           onSubmit();
         }}
       >
         <Search size={20} className="search-icon" />
         <input
           aria-label={label}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showDropdown}
+          aria-controls={showDropdown ? 'search-suggestion-list' : undefined}
+          aria-activedescendant={activeIndex >= 0 ? `search-suggestion-${activeIndex}` : undefined}
           value={value}
           onFocus={() => enableHistory && setOpen(true)}
           onClick={() => enableHistory && setOpen(true)}
-          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={handleSearchKeyDown}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setOpen(true);
+            setActiveIndex(-1);
+          }}
           placeholder={placeholder}
           maxLength={300}
         />
@@ -176,50 +214,59 @@ export function SearchBar({
         </Button>
       </form>
 
-      {showDropdown && (
-        <div className="search-history-dropdown" role="listbox" aria-label="Recherches récentes">
+      {showDropdown && suggestions.length > 0 && (
+        <div className="search-history-dropdown">
           <div className="search-history-head">
-            <span>Recherches récentes</span>
-            <button
-              type="button"
-              className="search-history-clear"
-              onClick={() => {
-                clearSearchHistory();
-                setOpen(false);
-              }}
-            >
-              <Trash2 size={12} />
-              Tout effacer
-            </button>
+            <span>{value.trim() ? 'Suggestions de recherche' : 'Recherches récentes'}</span>
+            {searchHistory.length > 0 && (
+              <button
+                type="button"
+                className="search-history-clear"
+                onClick={() => {
+                  clearSearchHistory();
+                  setOpen(false);
+                }}
+              >
+                <Trash2 size={12} />
+                Effacer l’historique
+              </button>
+            )}
           </div>
-          <ul>
-            {searchHistory.slice(0, 8).map((item) => (
-              <li key={item} className="search-history-item">
-                <button
-                  type="button"
-                  className="search-history-run"
-                  onClick={() => {
-                    onChange(item);
-                    setOpen(false);
-                    onSubmit(item);
-                  }}
+          <ul id="search-suggestion-list" role="listbox" aria-label="Suggestions de recherche">
+            {suggestions.map((item, index) => {
+              const isHistoryItem = searchHistory.includes(item);
+              return (
+                <li
+                  key={item}
+                  className={`search-history-item ${activeIndex === index ? 'is-active' : ''}`}
                 >
-                  <Clock size={14} />
-                  <span>{item}</span>
-                </button>
-                <button
-                  type="button"
-                  className="search-history-del"
-                  aria-label={`Supprimer « ${item} » de l’historique`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    removeSearchHistory(item);
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    id={`search-suggestion-${index}`}
+                    role="option"
+                    aria-selected={activeIndex === index}
+                    className="search-history-run"
+                    onClick={() => chooseSuggestion(item)}
+                  >
+                    {isHistoryItem ? <Clock size={14} /> : <Search size={14} />}
+                    <span>{item}</span>
+                  </button>
+                  {isHistoryItem && (
+                    <button
+                      type="button"
+                      className="search-history-del"
+                      aria-label={`Supprimer « ${item} » de l’historique`}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        removeSearchHistory(item);
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

@@ -1,5 +1,13 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { archiveUrl, buildQuery, csvFor, hasLicense, searchRepositories, type Repository } from '@/lib/catalogue';
+import {
+  archiveUrl,
+  buildQuery,
+  csvFor,
+  hasLicense,
+  searchRepositories,
+  suggestSearchTerms,
+  type Repository,
+} from '@/lib/catalogue';
 
 const repo: Repository = {
   id: 1, name: 'audit', full_name: 'community/audit', description: 'Projet; "test"',
@@ -9,6 +17,15 @@ const repo: Repository = {
 };
 afterEach(() => vi.unstubAllGlobals());
 describe('Catalogue public', () => {
+  it('suggère des recherches pertinentes selon les mots saisis et l’historique', () => {
+    expect(suggestSearchTerms('net')).toContain('network scanner');
+    expect(suggestSearchTerms('forens')).toContain('digital forensics');
+    expect(suggestSearchTerms('osint', ['osint github tools'])).toEqual(
+      expect.arrayContaining(['osint github tools', 'OSINT tools', 'OSINT framework']),
+    );
+    expect(suggestSearchTerms('xyz-inconnu')).toEqual([]);
+  });
+
   it('exclut les archives même lorsque le sujet contient une instruction contraire', () => {
     expect(buildQuery('osint archived:true', 'Python')).toBe('osint archived:false fork:false language:"Python"');
   });

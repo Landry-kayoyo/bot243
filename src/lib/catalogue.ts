@@ -7,6 +7,48 @@ export interface Repository {
 }
 export interface SearchResult { items: Repository[]; total: number; error: string | null; remaining: string | null }
 export const languages = ['Python', 'Go', 'Rust', 'C', 'C++', 'JavaScript', 'TypeScript', 'Shell', 'Java', 'Ruby'];
+const SEARCH_SUGGESTIONS = [
+  'OSINT tools',
+  'OSINT framework',
+  'social media OSINT',
+  'digital forensics',
+  'disk forensics',
+  'memory forensics',
+  'network scanner',
+  'network monitoring',
+  'packet analysis',
+  'web security scanner',
+  'web vulnerability scanner',
+  'penetration testing',
+  'vulnerability scanner',
+  'firewall tools',
+  'cloud security',
+  'malware analysis',
+  'threat intelligence',
+  'password auditing',
+  'reverse engineering',
+  'wireless security',
+  'bug bounty tools',
+  'container security',
+  'cryptography tools',
+  'incident response',
+];
+
+export function suggestSearchTerms(input: string, history: string[] = [], limit = 6): string[] {
+  const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const query = normalize(input.trim());
+  const recent = history.filter((term) => !query || normalize(term).includes(query));
+  if (!query) return recent.slice(0, limit);
+
+  const words = query.split(/\s+/).filter(Boolean);
+  const matchingTopics = SEARCH_SUGGESTIONS.filter((term) => {
+    const candidateWords = normalize(term).split(/\s+/);
+    return words.every((word) => candidateWords.some((candidate) => candidate.startsWith(word)));
+  }).sort((a, b) => Number(normalize(b).startsWith(query)) - Number(normalize(a).startsWith(query)));
+
+  return [...new Set([...recent, ...matchingTopics])].slice(0, limit);
+}
+
 export function buildQuery(subject: string, language: string) {
   const clean = subject.replace(/(?:archived|sort|fork|language):\S+/gi, '').trim();
   return `${clean || 'topic:pentesting'} archived:false fork:false${languages.includes(language) ? ` language:"${language}"` : ''}`;
