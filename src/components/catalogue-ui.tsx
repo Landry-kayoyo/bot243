@@ -44,8 +44,16 @@ export function Button({
   loading = false,
   children,
   disabled,
+  asChild,
   ...props
 }: ButtonProps & { loading?: boolean }) {
+  if (asChild) {
+    return (
+      <BaseButton {...props} asChild disabled={disabled || loading} aria-busy={loading}>
+        {children}
+      </BaseButton>
+    );
+  }
   return (
     <BaseButton {...props} disabled={disabled || loading} aria-busy={loading}>
       {loading && <LoaderCircle className="spin" />}
