@@ -7,6 +7,26 @@ export interface Repository {
 }
 export interface SearchResult { items: Repository[]; total: number; error: string | null; remaining: string | null }
 export const languages = ['Python', 'Go', 'Rust', 'C', 'C++', 'JavaScript', 'TypeScript', 'Shell', 'Java', 'Ruby'];
+export interface DomainOption {
+  id: string;
+  label: string;
+  query: string;
+}
+export const DOMAINS: DomainOption[] = [
+  { id: 'cybersecurite', label: 'Cybersécurité', query: 'topic:pentesting' },
+  { id: 'web', label: 'Développement web', query: 'topic:web-development' },
+  { id: 'mobile', label: 'Applications mobiles', query: 'topic:mobile-app' },
+  { id: 'reseaux', label: 'Réseaux', query: 'topic:networking' },
+  { id: 'ia', label: 'IA & Machine Learning', query: 'topic:machine-learning' },
+  { id: 'devops', label: 'DevOps & Cloud', query: 'topic:devops' },
+  { id: 'donnees', label: 'Bases de données', query: 'topic:database' },
+  { id: 'systeme', label: 'Système & CLI', query: 'topic:cli' },
+  { id: 'jeux', label: 'Jeux vidéo', query: 'topic:game-development' },
+  { id: 'api', label: 'API & Backend', query: 'topic:api' },
+];
+export function getDomainOption(id: string): DomainOption | undefined {
+  return DOMAINS.find((d) => d.id === id);
+}
 const SEARCH_SUGGESTIONS = [
   'OSINT tools',
   'OSINT framework',
@@ -49,9 +69,12 @@ export function suggestSearchTerms(input: string, history: string[] = [], limit 
   return [...new Set([...recent, ...matchingTopics])].slice(0, limit);
 }
 
-export function buildQuery(subject: string, language: string) {
+export function buildQuery(subject: string, language: string, domain = '') {
   const clean = subject.replace(/(?:archived|sort|fork|language):\S+/gi, '').trim();
-  return `${clean || 'topic:pentesting'} archived:false fork:false${languages.includes(language) ? ` language:"${language}"` : ''}`;
+  const domainQuery = getDomainOption(domain)?.query ?? '';
+  const parts = [clean, domainQuery].filter(Boolean);
+  const base = parts.length ? parts.join(' ') : 'topic:pentesting';
+  return `${base} archived:false fork:false${languages.includes(language) ? ` language:"${language}"` : ''}`;
 }
 export function archiveUrl(repo: Pick<Repository, 'full_name' | 'default_branch'>) {
   return `https://codeload.github.com/${repo.full_name.split('/').map(encodeURIComponent).join('/')}/zip/refs/heads/${encodeURIComponent(repo.default_branch)}`;
@@ -66,9 +89,9 @@ export function csvFor(repos: Repository[]) {
   const rows = repos.map(r => [r.full_name, r.description, r.stargazers_count, r.language, hasLicense(r) ? r.license?.spdx_id : 'Licence non détectée', r.updated_at, r.html_url, archiveUrl(r)]);
   return '\uFEFF' + [['Dépôt', 'Description', 'Étoiles', 'Langage', 'Licence', 'Dernière mise à jour', 'GitHub', 'Téléchargement ZIP'], ...rows].map(row => row.map(cell).join(';')).join('\r\n');
 }
-export async function searchRepositories(subject: string, language: string, page: number, sort = 'stars'): Promise<SearchResult> {
+export async function searchRepositories(subject: string, language: string, page: number, sort = 'stars', domain = ''): Promise<SearchResult> {
   try {
-    const params = new URLSearchParams({ q: buildQuery(subject, language), ...(sort === 'relevance' ? {} : { sort: sort === 'updated' ? 'updated' : 'stars', order: 'desc' }), per_page: '12', page: String(page) });
+    const params = new URLSearchParams({ q: buildQuery(subject, language, domain), ...(sort === 'relevance' ? {} : { sort: sort === 'updated' ? 'updated' : 'stars', order: 'desc' }), per_page: '12', page: String(page) });
     const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
     if (typeof window === 'undefined') headers['User-Agent'] = 'KaliScope-Catalogue/1.0';
     const response = await fetch(`https://api.github.com/search/repositories?${params}`, { headers, signal: AbortSignal.timeout(12000) });
@@ -84,7 +107,7 @@ export async function searchRepositories(subject: string, language: string, page
     return { items: [], total: 0, remaining: null, error: 'Impossible de contacter GitHub. Vérifiez votre connexion puis réessayez.' };
   }
 }
-export const repositoryQuery = (q: string, language: string, page: number) => queryOptions({
-  queryKey: ['repositories', q, language, page], queryFn: () => searchRepositories(q, language, page),
+export const repositoryQuery = (q: string, language: string, page: number, domain = '') => queryOptions({
+  queryKey: ['repositories', q, language, page, domain], queryFn: () => searchRepositories(q, language, page, 'stars', domain),
   staleTime: 5 * 60 * 1000, retry: false, refetchOnWindowFocus: false,
 });

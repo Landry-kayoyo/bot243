@@ -368,18 +368,41 @@ export function SearchBar({
 }
 
 export function Filters({
+  domain = '',
   language,
   sort,
+  onDomain,
   onLanguage,
   onSort,
 }: {
+  domain?: string;
   language: string;
   sort: string;
+  onDomain?: (v: string) => void;
   onLanguage: (v: string) => void;
   onSort: (v: string) => void;
 }) {
+  const activeDomain = getDomainOption(domain);
   return (
     <div className="filters">
+      {onDomain && (
+        <div>
+          <span className="field-label">Domaine</span>
+          <Select value={domain || 'all'} onValueChange={(v) => onDomain(v === 'all' ? '' : v)}>
+            <SelectTrigger aria-label="Filtrer par domaine">
+              <SelectValue>{activeDomain?.label ?? 'Tous les domaines'}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tous les domaines</SelectItem>
+              {DOMAINS.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <div>
         <span className="field-label">Langage</span>
         <Select value={language || 'all'} onValueChange={(v) => onLanguage(v === 'all' ? '' : v)}>
@@ -601,9 +624,21 @@ export function ProgressBar({
 
 export function TopProgressBar({ active }: { active: boolean }) {
   return (
-    <div className={`top-progress ${active ? 'is-active' : ''}`} aria-hidden={!active}>
-      <div className="top-progress-bar" />
-    </div>
+    <>
+      <div className={`top-progress ${active ? 'is-active' : ''}`} aria-hidden={!active}>
+        <div className="top-progress-bar" />
+      </div>
+      {active && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-border/80 bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg backdrop-blur-md"
+        >
+          <LoaderCircle className="spin text-primary" size={14} />
+          <span>Chargement…</span>
+        </div>
+      )}
+    </>
   );
 }
 

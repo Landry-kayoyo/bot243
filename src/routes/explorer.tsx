@@ -31,12 +31,14 @@ export const Route = createFileRoute('/explorer')({
     s: Record<string, unknown>,
   ): {
     q?: string | undefined;
+    domain?: string | undefined;
     language?: string | undefined;
     page?: number | undefined;
     sort?: string | undefined;
     view?: string | undefined;
   } => ({
     ...(typeof s['q'] === 'string' && s['q'] ? { q: s['q'] } : {}),
+    ...(typeof s['domain'] === 'string' && s['domain'] ? { domain: s['domain'] } : {}),
     ...(typeof s['language'] === 'string' && s['language'] ? { language: s['language'] } : {}),
     ...(Number(s['page']) > 1 ? { page: Math.min(84, Math.floor(Number(s['page']))) } : {}),
     ...(s['sort'] === 'updated' || s['sort'] === 'relevance' || s['sort'] === 'name'
@@ -46,6 +48,7 @@ export const Route = createFileRoute('/explorer')({
   }),
   loaderDeps: ({ search }) => ({
     q: search.q ?? '',
+    domain: search.domain ?? '',
     language: search.language ?? '',
     page: search.page ?? 1,
     sort: search.sort === 'name' ? 'stars' : (search.sort ?? 'stars'),
@@ -53,12 +56,12 @@ export const Route = createFileRoute('/explorer')({
   }),
   loader: ({ context, deps }) =>
     context.queryClient.ensureQueryData(
-      resultsQuery(deps.q, deps.language, deps.page, deps.sort, isLink(deps.q) || deps.skip),
+      resultsQuery(deps.q, deps.language, deps.page, deps.sort, isLink(deps.q) || deps.skip, deps.domain),
     ),
   head: () =>
     metadata(
       'Explorer',
-      'Explorez les outils open source de cybersécurité, retrouvez vos projets et téléchargez le code directement depuis GitHub.',
+      'Explorez des projets open source GitHub par domaine, langage et catégorie, inspectez le code et téléchargez directement.',
     ),
   pendingComponent: Skeleton,
   errorComponent: ({ error }) => <ErrorState error={error} />,
@@ -81,6 +84,7 @@ function Catalogue() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const q = search.q ?? '';
+  const domain = search.domain ?? '';
   const language = search.language ?? '';
   const page = search.page ?? 1;
   const sort = search.sort ?? 'stars';
@@ -89,7 +93,7 @@ function Catalogue() {
 
   const apiSort = sort === 'name' ? 'stars' : sort;
   const { data, isFetching, refetch } = useSuspenseQuery(
-    resultsQuery(q, language, page, apiSort, isLink(q) || search.view === 'favorites'),
+    resultsQuery(q, language, page, apiSort, isLink(q) || search.view === 'favorites', domain),
   );
   const [input, setInput] = useState(q);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -97,10 +101,11 @@ function Catalogue() {
   useEffect(() => setInput(q), [q]);
   useEffect(() => {
     setLastSearch('/explorer' + (typeof window !== 'undefined' ? window.location.search : ''));
-  }, [q, language, page, sort, setLastSearch]);
+  }, [q, domain, language, page, sort, setLastSearch]);
 
   const update = (values: {
     q?: string | undefined;
+    domain?: string | undefined;
     language?: string | undefined;
     page?: number | undefined;
     sort?: string | undefined;
@@ -150,9 +155,9 @@ function Catalogue() {
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   };
 
-  const isHomeDefault = !q && !language && search.view !== 'favorites' && page === 1;
+  const isHomeDefault = !q && !domain && !language && search.view !== 'favorites' && page === 1;
   const recentPreview = viewedRepos.slice(0, 6);
-  const hasActiveFilter = Boolean(q || language);
+  const hasActiveFilter = Boolean(q || domain || language);
 
   return (
     <>
@@ -315,8 +320,10 @@ function Catalogue() {
 
           <div className="toolbar-v3-filters">
             <Filters
+              domain={domain}
               language={language}
               sort={sort}
+              onDomain={(v) => void update({ domain: v || undefined, page: undefined })}
               onLanguage={(v) => void update({ language: v || undefined, page: undefined })}
               onSort={(v) => void update({ sort: v === 'stars' ? undefined : v, page: undefined })}
             />

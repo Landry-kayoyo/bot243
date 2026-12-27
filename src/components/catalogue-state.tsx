@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { Link, useRouterState } from '@tanstack/react-router';
-import { Bookmark, Download, Compass, Shield, Sun, Moon } from 'lucide-react';
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { Bookmark, Download, Compass, Shield, Sun, Moon, Search, Smartphone, TriangleAlert } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
-import { archiveUrl, hasLicense, type Repository } from '@/lib/catalogue';
-import { safeUrl, fileSize, releasesQuery } from '@/lib/github';
+import { archiveUrl, DOMAINS, hasLicense, type Repository } from '@/lib/catalogue';
+import { safeUrl, fileSize, releasesQuery, getRateLimit, subscribeRateLimit, type RateLimitState } from '@/lib/github';
 import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Button, ConfirmDialog, ErrorState, Badge, ListSkeleton, TopProgressBar } from './catalogue-ui';
+import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from './ui/command';
 
 export interface DownloadEntry {
   id: string;
@@ -317,12 +318,21 @@ export function Toast() {
   return <Toaster position="top-center" toastOptions={{ className: 'app-toast' }} />;
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
 function AppChrome({ children }: { children: ReactNode }) {
   const { favorites, history, ready } = useApp();
+  const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const isNavigating = useRouterState({ select: (s) => s.status === 'pending' });
   const isFetching = useIsFetching();
   const [light, setLight] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [rateLimit, setRateLimit] = useState<RateLimitState>(() => getRateLimit());
 
   useEffect(() => {
     try {
@@ -333,6 +343,40 @@ function AppChrome({ children }: { children: ReactNode }) {
       /* Default dark remains available. */
     }
   }, []);
+
+  useEffect(() => subscribeRateLimit(() => setRateLimit(getRateLimit())), []);
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onInstalled = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const triggerInstall = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') setInstallPrompt(null);
+  };
 
   const switchTheme = () => {
     const next = !light;
@@ -350,6 +394,8 @@ function AppChrome({ children }: { children: ReactNode }) {
     { to: '/favoris' as const, label: 'Favoris', icon: Bookmark, count: favorites.length },
     { to: '/telechargements' as const, label: 'Téléchargements', icon: Download, count: history.length },
   ];
+
+  const lowQuota = rateLimit.remaining !== null && rateLimit.remaining <= 10;
 
   return (
     <>
@@ -379,15 +425,51 @@ function AppChrome({ children }: { children: ReactNode }) {
               </Link>
             ))}
           </nav>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={light ? 'Activer le thème sombre' : 'Activer le thème clair'}
-            disabled={!ready}
-            onClick={switchTheme}
-          >
-            {light ? <Moon /> : <Sun />}
-          </Button>
+          <div className="flex items-center gap-1">
+            {lowQuota && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-500"
+                title={
+                  rateLimit.resetAt
+                    ? `Quota API GitHub faible (${rateLimit.remaining}${rateLimit.limit ? `/${rateLimit.limit}` : ''}) · Reset à ${rateLimit.resetAt}`
+                    : `Quota API GitHub faible (${rateLimit.remaining})`
+                }
+              >
+                <TriangleAlert size={12} />
+                {rateLimit.remaining}
+                {rateLimit.limit ? `/${rateLimit.limit}` : ''}
+              </span>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="Recherche rapide (Ctrl+K)"
+              title="Ctrl+K"
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Search size={16} />
+            </Button>
+            {installPrompt && (
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Installer l’application"
+                title="Installer l’application"
+                onClick={() => void triggerInstall()}
+              >
+                <Smartphone size={16} />
+              </Button>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={light ? 'Activer le thème sombre' : 'Activer le thème clair'}
+              disabled={!ready}
+              onClick={switchTheme}
+            >
+              {light ? <Moon /> : <Sun />}
+            </Button>
+          </div>
         </div>
         <TopProgressBar active={isNavigating || isFetching > 0} />
       </header>
@@ -399,6 +481,66 @@ function AppChrome({ children }: { children: ReactNode }) {
         </span>
         <span>API publique GitHub · Sans compte · Favoris locaux</span>
       </footer>
+      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen}>
+        <CommandInput placeholder="Navigation, domaine ou favori…" />
+        <CommandList>
+          <CommandEmpty>Aucun résultat.</CommandEmpty>
+          <CommandGroup heading="Navigation">
+            {links.map(({ to, label, icon: Icon }) => (
+              <CommandItem
+                key={to}
+                onSelect={() => {
+                  setPaletteOpen(false);
+                  void navigate({ to });
+                }}
+              >
+                <Icon size={14} />
+                <span>{label}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          <CommandSeparator />
+          <CommandGroup heading="Domaines">
+            {DOMAINS.map((d) => (
+              <CommandItem
+                key={d.id}
+                onSelect={() => {
+                  setPaletteOpen(false);
+                  void navigate({ to: '/explorer', search: { domain: d.id } });
+                }}
+              >
+                <Compass size={14} />
+                <span>{d.label}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+          {favorites.length > 0 && (
+            <>
+              <CommandSeparator />
+              <CommandGroup heading="Favoris">
+                {favorites.slice(0, 8).map((repo) => {
+                  const [owner = '', depot = ''] = repo.full_name.split('/');
+                  return (
+                    <CommandItem
+                      key={repo.id}
+                      onSelect={() => {
+                        setPaletteOpen(false);
+                        void navigate({
+                          to: '/projet/$proprietaire/$depot',
+                          params: { proprietaire: owner, depot },
+                        });
+                      }}
+                    >
+                      <Bookmark size={14} />
+                      <span>{repo.full_name}</span>
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            </>
+          )}
+        </CommandList>
+      </CommandDialog>
     </>
   );
 }

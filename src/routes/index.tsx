@@ -7,8 +7,8 @@ import { Button } from '@/components/catalogue-ui';
 export const Route = createFileRoute('/')({
   head: () =>
     metadata(
-      'Vector',
-      'Explorez les outils open source de cybersécurité, inspectez le code et téléchargez directement depuis GitHub.',
+      'Projets open source GitHub',
+      'Explorez des projets open source GitHub par domaine, langage et catégorie, inspectez le code et téléchargez directement.',
     ),
   component: Landing,
 });

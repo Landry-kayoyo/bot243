@@ -1,6 +1,39 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { searchRepositories, type Repository, type SearchResult } from './catalogue';
 
+export interface RateLimitState {
+  remaining: number | null;
+  limit: number | null;
+  resetAt: string | null;
+}
+
+let rateLimitState: RateLimitState = { remaining: null, limit: null, resetAt: null };
+const rateLimitListeners = new Set<() => void>();
+
+export function recordRateLimit(headers: Headers) {
+  const rem = headers.get('x-ratelimit-remaining');
+  const lim = headers.get('x-ratelimit-limit');
+  const reset = headers.get('x-ratelimit-reset');
+  if (rem === null) return;
+  const remaining = Number(rem);
+  if (!Number.isFinite(remaining)) return;
+  const limit = lim !== null && Number.isFinite(Number(lim)) ? Number(lim) : null;
+  const resetAt = reset
+    ? new Date(Number(reset) * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : null;
+  rateLimitState = { remaining, limit, resetAt };
+  rateLimitListeners.forEach((fn) => fn());
+}
+
+export function getRateLimit(): RateLimitState {
+  return rateLimitState;
+}
+
+export function subscribeRateLimit(listener: () => void): () => void {
+  rateLimitListeners.add(listener);
+  return () => rateLimitListeners.delete(listener);
+}
+
 export class GithubApiError extends Error {
   status: number;
   isRateLimit: boolean;
@@ -82,6 +115,7 @@ async function api<T>(path: string, accept = 'application/vnd.github+json'): Pro
   } catch {
     throw new GithubApiError('Impossible de contacter GitHub. Vérifiez votre connexion puis réessayez.', 0);
   }
+  recordRateLimit(response.headers);
   if (!response.ok) throw githubError(response.status, response.headers);
   return (accept === 'application/vnd.github.raw+json' ? response.text() : response.json()) as Promise<T>;
 }
@@ -222,15 +256,15 @@ export async function fetchRawText(url: string): Promise<string> {
   return response.text();
 }
 
-export const resultsQuery = (q: string, language: string, pages: number, sort: string, skip = false) =>
+export const resultsQuery = (q: string, language: string, pages: number, sort: string, skip = false, domain = '') =>
   queryOptions({
-    queryKey: ['search', q, language, pages, sort, skip],
+    queryKey: ['search', q, language, pages, sort, skip, domain],
     queryFn: async (): Promise<SearchResult> => {
       if (skip) return { items: [], total: 0, error: null, remaining: null };
       const items: Repository[] = [];
       let last: SearchResult = { items, total: 0, error: null, remaining: null };
       for (let p = 1; p <= pages; p++) {
-        last = await searchRepositories(q, language, p, sort);
+        last = await searchRepositories(q, language, p, sort, domain);
         if (last.error) break;
         items.push(...last.items);
         if (p * 12 >= Math.min(last.total, 1000)) break;
