@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
@@ -120,11 +120,9 @@ function DeveloperProfile() {
   if (profileQuery.error || !user) {
     return (
       <div className="space-y-4">
-        <Button asChild variant="ghost" className="w-fit">
-          <Link to={backTo}>
-            <ArrowLeft size={15} />
-            Retour
-          </Link>
+        <Button variant="ghost" className="w-fit" onClick={goBack}>
+          <ArrowLeft size={15} />
+          Retour
         </Button>
         <ErrorState
           error={profileQuery.error ?? 'Profil GitHub introuvable.'}
@@ -143,11 +141,9 @@ function DeveloperProfile() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button asChild variant="ghost" className="w-fit">
-          <Link to={backTo}>
-            <ArrowLeft size={15} />
-            Retour
-          </Link>
+        <Button variant="ghost" className="w-fit" onClick={goBack}>
+          <ArrowLeft size={15} />
+          Retour
         </Button>
         <Button asChild variant="outline">
           <a href={profileUrl} target="_blank" rel="noopener noreferrer">

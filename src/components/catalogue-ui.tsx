@@ -377,10 +377,10 @@ export function Filters({
 }: {
   domain?: string;
   language: string;
-  sort: string;
+  sort?: string;
   onDomain?: (v: string) => void;
   onLanguage: (v: string) => void;
-  onSort: (v: string) => void;
+  onSort?: (v: string) => void;
 }) {
   const activeDomain = getDomainOption(domain);
   return (
@@ -422,19 +422,21 @@ export function Filters({
           </SelectContent>
         </Select>
       </div>
-      <div>
-        <span className="field-label">Trier par</span>
-        <Select value={sort} onValueChange={onSort}>
-          <SelectTrigger aria-label="Trier les projets">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="stars">Étoiles</SelectItem>
-            <SelectItem value="updated">Date de mise à jour</SelectItem>
-            <SelectItem value="relevance">Pertinence</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      {onSort && (
+        <div>
+          <span className="field-label">Trier par</span>
+          <Select value={sort ?? 'stars'} onValueChange={onSort}>
+            <SelectTrigger aria-label="Trier les projets">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="stars">Étoiles</SelectItem>
+              <SelectItem value="updated">Date de mise à jour</SelectItem>
+              <SelectItem value="relevance">Pertinence</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
     </div>
   );
 }

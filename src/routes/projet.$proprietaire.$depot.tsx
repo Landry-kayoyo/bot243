@@ -733,7 +733,13 @@ function Project() {
       <header className="gh-header">
         <div className="gh-title-row">
           <div className="gh-breadcrumb">
-            <span className="gh-owner">{proprietaire}</span>
+            <Link
+              to="/profil/$utilisateur"
+              params={{ utilisateur: proprietaire }}
+              className="gh-owner transition-colors hover:text-emerald-400"
+            >
+              {proprietaire}
+            </Link>
             <span className="gh-slash">/</span>
             <h1>{repo.name}</h1>
             {repo.archived && <Badge variant="warning">Archivé</Badge>}

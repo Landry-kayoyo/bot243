@@ -96,7 +96,19 @@ function Catalogue() {
     resultsQuery(q, language, page, apiSort, isLink(q) || search.view === 'favorites', domain),
   );
   const [input, setInput] = useState(q);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'grid',
+  );
+  const [manualView, setManualView] = useState(false);
+
+  useEffect(() => {
+    if (manualView || typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const apply = () => setViewMode(mq.matches ? 'list' : 'grid');
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [manualView]);
 
   useEffect(() => setInput(q), [q]);
   useEffect(() => {
@@ -290,7 +302,10 @@ function Catalogue() {
                   className={viewMode === 'grid' ? 'is-active' : ''}
                   aria-label="Affichage en grille"
                   aria-pressed={viewMode === 'grid'}
-                  onClick={() => setViewMode('grid')}
+                  onClick={() => {
+                    setManualView(true);
+                    setViewMode('grid');
+                  }}
                 >
                   <LayoutGrid size={14} />
                 </button>
@@ -299,7 +314,10 @@ function Catalogue() {
                   className={viewMode === 'list' ? 'is-active' : ''}
                   aria-label="Affichage en liste"
                   aria-pressed={viewMode === 'list'}
-                  onClick={() => setViewMode('list')}
+                  onClick={() => {
+                    setManualView(true);
+                    setViewMode('list');
+                  }}
                 >
                   <List size={14} />
                 </button>
@@ -322,10 +340,8 @@ function Catalogue() {
             <Filters
               domain={domain}
               language={language}
-              sort={sort}
               onDomain={(v) => void update({ domain: v || undefined, page: undefined })}
               onLanguage={(v) => void update({ language: v || undefined, page: undefined })}
-              onSort={(v) => void update({ sort: v === 'stars' ? undefined : v, page: undefined })}
             />
           </div>
         </div>
