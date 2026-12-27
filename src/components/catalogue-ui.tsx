@@ -622,20 +622,70 @@ export function ProgressBar({
   );
 }
 
-export function TopProgressBar({ active }: { active: boolean }) {
+export function VectorLoader({
+  title = 'Recherche sur',
+  highlight = 'GitHub…',
+  subtitle = 'Trouvons les meilleurs projets pour vous',
+  showSkeleton = false,
+}: {
+  title?: string;
+  highlight?: string;
+  subtitle?: string;
+  showSkeleton?: boolean;
+}) {
+  return (
+    <div className="vector-loader-panel" role="status" aria-live="polite" aria-busy="true">
+      <div className="vector-orb" aria-hidden="true">
+        <span className="vector-orb-aura" />
+        <span className="vector-orb-ring-outer" />
+        <span className="vector-orb-arc" />
+        <span className="vector-orb-dot vector-orb-dot-1" />
+        <span className="vector-orb-dot vector-orb-dot-2" />
+        <span className="vector-orb-dot vector-orb-dot-3" />
+        <span className="vector-orb-core">
+          <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+            <path
+              d="M7.5 9.5L16 24L24.5 9.5"
+              stroke="currentColor"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      </div>
+      <p className="vector-loader-title">
+        {title} <span className="vector-loader-highlight">{highlight}</span>
+      </p>
+      {subtitle && <p className="vector-loader-subtitle">{subtitle}</p>}
+      <div className="vector-progress-track" aria-hidden="true">
+        <span className="vector-progress-bar" />
+      </div>
+      {showSkeleton && (
+        <div className="vector-loader-skeleton" aria-hidden="true">
+          <span />
+          <span />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function TopProgressBar({ active, label = 'Recherche sur GitHub…' }: { active: boolean; label?: string }) {
   return (
     <>
       <div className={`top-progress ${active ? 'is-active' : ''}`} aria-hidden={!active}>
         <div className="top-progress-bar" />
       </div>
       {active && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border border-border/80 bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow-lg backdrop-blur-md"
-        >
-          <LoaderCircle className="spin text-primary" size={14} />
-          <span>Chargement…</span>
+        <div role="status" aria-live="polite" className="vector-floating-pill">
+          <span className="vector-mini-ring" aria-hidden="true" />
+          <div className="vector-floating-copy">
+            <span className="vector-floating-label">{label}</span>
+            <div className="vector-floating-track" aria-hidden="true">
+              <span className="vector-progress-bar" />
+            </div>
+          </div>
         </div>
       )}
     </>
@@ -695,26 +745,7 @@ export function ErrorState({
 }
 
 export function Skeleton() {
-  return (
-    <div className="project-grid" aria-label="Chargement en cours" aria-busy="true">
-      {[1, 2, 3, 4, 5, 6].map((i) => (
-        <div className="skeleton-card" key={i}>
-          <div className="sk-row">
-            <div className="sk-box sk-icon" />
-            <div className="sk-box sk-line sk-w40" />
-          </div>
-          <div className="sk-box sk-title" />
-          <div className="sk-box sk-line sk-w85" />
-          <div className="sk-box sk-line sk-w60" />
-          <div className="sk-row sk-badges">
-            <div className="sk-box sk-pill" />
-            <div className="sk-box sk-pill" />
-          </div>
-          <div className="sk-box sk-footer" />
-        </div>
-      ))}
-    </div>
-  );
+  return <VectorLoader title="Recherche sur" highlight="GitHub…" showSkeleton />;
 }
 
 export function ReadmeSkeleton() {
