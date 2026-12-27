@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bookmark,
   Download,
@@ -20,7 +21,9 @@ import {
 import { Button as BaseButton, type ButtonProps } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { hasLicense, suggestSearchTerms, type Repository, languages } from '@/lib/catalogue';
+import { hasLicense, type Repository, type SearchResult, languages } from '@/lib/catalogue';
+import { isLink, repositorySuggestionsQuery } from '@/lib/github';
+import { buildSearchSuggestions, type MatchRange, type SearchSuggestion } from '@/lib/suggestions';
 import { useApp } from './catalogue-state';
 
 const LANGUAGE_COLORS: Record<string, string> = {
@@ -98,6 +101,25 @@ export function FilterChip({
   );
 }
 
+function HighlightedText({ text, ranges }: { text: string; ranges: MatchRange[] }) {
+  if (!ranges.length) return <>{text}</>;
+  const merged: MatchRange[] = [];
+  for (const [start, end] of [...ranges].sort((a, b) => a[0] - b[0])) {
+    const previous = merged[merged.length - 1];
+    if (previous && start <= previous[1] + 1) previous[1] = Math.max(previous[1], end);
+    else merged.push([start, end]);
+  }
+  const parts: ReactNode[] = [];
+  let cursor = 0;
+  for (const [start, end] of merged) {
+    if (start > cursor) parts.push(text.slice(cursor, start));
+    parts.push(<mark key={`${start}-${end}`}>{text.slice(start, end + 1)}</mark>);
+    cursor = end + 1;
+  }
+  if (cursor < text.length) parts.push(text.slice(cursor));
+  return <>{parts}</>;
+}
+
 export function SearchBar({
   value,
   onChange,
@@ -115,11 +137,51 @@ export function SearchBar({
   label?: string;
   enableHistory?: boolean;
 }) {
-  const { searchHistory, removeSearchHistory, clearSearchHistory } = useApp();
+  const {
+    favorites,
+    viewedRepos,
+    searchHistory,
+    removeSearchHistory,
+    clearSearchHistory,
+  } = useApp();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [debouncedTerm, setDebouncedTerm] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
-  const suggestions = suggestSearchTerms(value, searchHistory);
+
+  useEffect(() => {
+    if (!enableHistory) return;
+    // Cancel immediately on every keystroke, not only when the debounce expires.
+    void queryClient.cancelQueries({ queryKey: ['repository-suggestions'] });
+    const term = value.trim();
+    setDebouncedTerm('');
+    if (term.length < 3 || isLink(term)) return;
+    const timeout = window.setTimeout(() => setDebouncedTerm(term), 500);
+    return () => window.clearTimeout(timeout);
+  }, [value, enableHistory, queryClient]);
+
+  const remote = useQuery({
+    ...repositorySuggestionsQuery(debouncedTerm),
+    enabled: enableHistory && debouncedTerm.length >= 3 && !isLink(value),
+  });
+
+  const cachedRepositories = [
+    ...favorites,
+    ...viewedRepos,
+    ...queryClient
+      .getQueriesData<SearchResult>({ queryKey: ['search'] })
+      .flatMap(([, result]) => result?.items ?? []),
+    ...queryClient
+      .getQueriesData<Repository>({ queryKey: ['project'] })
+      .flatMap(([, repo]) => (repo ? [repo] : [])),
+    ...queryClient
+      .getQueriesData<Repository[]>({ queryKey: ['repository-suggestions'] })
+      .flatMap(([, repos]) => repos ?? []),
+  ];
+  const remoteRepositories = debouncedTerm === value.trim() ? (remote.data ?? []) : [];
+  const suggestions = buildSearchSuggestions(value, searchHistory, cachedRepositories, remoteRepositories);
 
   useEffect(() => {
     if (!open) return;
@@ -145,14 +207,24 @@ export function SearchBar({
 
   const showDropdown = enableHistory && open && suggestions.length > 0;
 
-  const chooseSuggestion = (term: string) => {
-    onChange(term);
+  const chooseSuggestion = (suggestion: SearchSuggestion) => {
     setOpen(false);
     setActiveIndex(-1);
-    onSubmit(term);
+    if (suggestion.kind === 'project' && suggestion.repo) {
+      const [owner = '', depot = ''] = suggestion.repo.full_name.split('/');
+      void navigate({ to: '/projet/$proprietaire/$depot', params: { proprietaire: owner, depot } });
+      return;
+    }
+    onChange(suggestion.query);
+    onSubmit(suggestion.query);
   };
 
   const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Escape') {
+      setOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
     if (!enableHistory || !showDropdown || suggestions.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -162,7 +234,8 @@ export function SearchBar({
       setActiveIndex((index) => (index <= 0 ? suggestions.length - 1 : index - 1));
     } else if (event.key === 'Enter' && activeIndex >= 0) {
       event.preventDefault();
-      chooseSuggestion(suggestions[activeIndex]!);
+      const suggestion = suggestions[activeIndex];
+      if (suggestion) chooseSuggestion(suggestion);
     }
   };
 
@@ -184,7 +257,8 @@ export function SearchBar({
           aria-autocomplete="list"
           aria-expanded={showDropdown}
           aria-controls={showDropdown ? 'search-suggestion-list' : undefined}
-          aria-activedescendant={activeIndex >= 0 ? `search-suggestion-${activeIndex}` : undefined}
+          aria-activedescendant={showDropdown && activeIndex >= 0 ? `search-suggestion-${activeIndex}` : undefined}
+          aria-busy={remote.isFetching}
           value={value}
           onFocus={() => enableHistory && setOpen(true)}
           onClick={() => enableHistory && setOpen(true)}
@@ -214,11 +288,11 @@ export function SearchBar({
         </Button>
       </form>
 
-      {showDropdown && suggestions.length > 0 && (
+      {showDropdown && (
         <div className="search-history-dropdown">
           <div className="search-history-head">
-            <span>{value.trim() ? 'Suggestions de recherche' : 'Recherches récentes'}</span>
-            {searchHistory.length > 0 && (
+            <span>{value.trim() ? 'Suggestions' : '8 dernières recherches'}</span>
+            {!value.trim() && searchHistory.length > 0 && (
               <button
                 type="button"
                 className="search-history-clear"
@@ -233,40 +307,59 @@ export function SearchBar({
             )}
           </div>
           <ul id="search-suggestion-list" role="listbox" aria-label="Suggestions de recherche">
-            {suggestions.map((item, index) => {
-              const isHistoryItem = searchHistory.includes(item);
-              return (
-                <li
-                  key={item}
-                  className={`search-history-item ${activeIndex === index ? 'is-active' : ''}`}
+            {suggestions.map((item, index) => (
+              <li
+                key={item.id}
+                className={`search-history-item ${activeIndex === index ? 'is-active' : ''}`}
+              >
+                <button
+                  type="button"
+                  id={`search-suggestion-${index}`}
+                  role="option"
+                  aria-selected={activeIndex === index}
+                  className="search-history-run"
+                  onMouseEnter={() => setActiveIndex(index)}
+                  onClick={() => chooseSuggestion(item)}
                 >
+                  {item.kind === 'project' ? <Star size={14} /> : item.kind === 'history' ? <Clock size={14} /> : <Search size={14} />}
+                  <span className="suggestion-copy">
+                    <span className="suggestion-title">
+                      <HighlightedText text={item.name} ranges={item.nameMatches} />
+                    </span>
+                    {item.kind === 'project' ? (
+                      <span className="suggestion-owner">
+                        <HighlightedText text={item.owner} ranges={item.ownerMatches} />
+                      </span>
+                    ) : item.kind === 'category' ? (
+                      <span className="suggestion-keywords">
+                        <HighlightedText text={item.query} ranges={item.keywordsMatches} />
+                      </span>
+                    ) : (
+                      <span className="suggestion-keywords">Recherche récente</span>
+                    )}
+                  </span>
+                  {item.kind === 'project' && (
+                    <span className="suggestion-stars">
+                      <Star size={12} />
+                      {compactNumber(item.stars ?? 0)}
+                    </span>
+                  )}
+                </button>
+                {item.kind === 'history' && (
                   <button
                     type="button"
-                    id={`search-suggestion-${index}`}
-                    role="option"
-                    aria-selected={activeIndex === index}
-                    className="search-history-run"
-                    onClick={() => chooseSuggestion(item)}
+                    className="search-history-del"
+                    aria-label={`Supprimer « ${item.name} » de l’historique`}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      removeSearchHistory(item.name);
+                    }}
                   >
-                    {isHistoryItem ? <Clock size={14} /> : <Search size={14} />}
-                    <span>{item}</span>
+                    <X size={14} />
                   </button>
-                  {isHistoryItem && (
-                    <button
-                      type="button"
-                      className="search-history-del"
-                      aria-label={`Supprimer « ${item} » de l’historique`}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        removeSearchHistory(item);
-                      }}
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       )}

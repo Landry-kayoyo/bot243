@@ -571,7 +571,7 @@ function Project() {
 
   const detail = useQuery({
     ...detailQuery(proprietaire, depot),
-    placeholderData: cachedRepo,
+    ...(cachedRepo ? { placeholderData: cachedRepo } : {}),
   });
 
   const repo = detail.data;

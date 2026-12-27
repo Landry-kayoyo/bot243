@@ -29,7 +29,13 @@ import { useApp } from '@/components/catalogue-state';
 export const Route = createFileRoute('/explorer')({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { q?: string; language?: string; page?: number; sort?: string; view?: string } => ({
+  ): {
+    q?: string | undefined;
+    language?: string | undefined;
+    page?: number | undefined;
+    sort?: string | undefined;
+    view?: string | undefined;
+  } => ({
     ...(typeof s['q'] === 'string' && s['q'] ? { q: s['q'] } : {}),
     ...(typeof s['language'] === 'string' && s['language'] ? { language: s['language'] } : {}),
     ...(Number(s['page']) > 1 ? { page: Math.min(84, Math.floor(Number(s['page']))) } : {}),

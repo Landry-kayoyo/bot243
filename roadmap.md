@@ -1,6 +1,3 @@
 # Travail en cours
-- [ ] Composants réutilisables et thèmes mobile/ordinateur.
-- [ ] Recherche préservée, tris, chargement progressif et liens GitHub.
-- [ ] Détails, README sécurisé, démos, versions et infos.
-- [ ] Confirmation et historique local des téléchargements.
-- [ ] Tests et vérification des parcours.
+- [ ] Vérifier les suggestions locales, floues et GitHub dans la recherche.
+- [ ] Vérifier le clavier, le mobile et l’absence de régression.

@@ -242,6 +242,49 @@ export const resultsQuery = (q: string, language: string, pages: number, sort: s
     refetchOnWindowFocus: false,
   });
 
+export async function searchRepositorySuggestions(term: string, signal: AbortSignal): Promise<Repository[]> {
+  const clean = term
+    .replace(/\b[\w-]+:\S+/g, ' ')
+    .replace(/["']/g, ' ')
+    .trim()
+    .slice(0, 100);
+  if (clean.length < 3) return [];
+
+  const params = new URLSearchParams({
+    q: `${clean} in:name archived:false fork:false`,
+    sort: 'stars',
+    order: 'desc',
+    per_page: '8',
+    page: '1',
+  });
+
+  try {
+    const response = await fetch(`https://api.github.com/search/repositories?${params}`, {
+      headers: requestHeaders('application/vnd.github+json'),
+      signal,
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { items?: Repository[] };
+    if (signal.aborted) signal.throwIfAborted();
+    return (Array.isArray(data.items) ? data.items : []).filter((repo) => !repo.archived).slice(0, 8);
+  } catch (error) {
+    if (signal.aborted || (error instanceof Error && error.name === 'AbortError')) throw error;
+    // Local suggestions remain useful when GitHub is unavailable or rate-limited.
+    return [];
+  }
+}
+
+export const repositorySuggestionsQuery = (term: string) =>
+  queryOptions({
+    queryKey: ['repository-suggestions', term.trim().toLowerCase()],
+    queryFn: ({ signal }) => searchRepositorySuggestions(term, signal),
+    staleTime: 300000,
+    gcTime: 3600000,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
+
 export function metadata(title: string, description: string) {
   return {
     meta: [

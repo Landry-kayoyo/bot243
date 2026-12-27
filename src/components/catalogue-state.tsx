@@ -417,7 +417,7 @@ function DownloadDialog({ repo, onClose }: { repo: Repository; onClose: () => vo
     version: repo.default_branch,
     date: '',
     url: archiveUrl(repo),
-    topics: repo.topics,
+    ...(repo.topics ? { topics: repo.topics } : {}),
   };
   const selected = assets.find((a) => String(a.id) === selection);
 

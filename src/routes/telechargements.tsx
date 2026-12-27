@@ -6,7 +6,7 @@ import { SearchBar, Button, ListItem, ConfirmDialog, EmptyState, dateText } from
 import { metadata, fileSize } from '@/lib/github';
 
 export const Route = createFileRoute('/telechargements')({
-  validateSearch: (s: Record<string, unknown>): { q?: string } =>
+  validateSearch: (s: Record<string, unknown>): { q?: string | undefined } =>
     typeof s['q'] === 'string' && s['q'] ? { q: s['q'] } : {},
   head: () => metadata('Téléchargements', 'Historique local des téléchargements.'),
   component: Downloads,

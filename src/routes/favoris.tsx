@@ -7,7 +7,7 @@ import { metadata } from '@/lib/github';
 export const Route = createFileRoute('/favoris')({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { q?: string; language?: string; sort?: string } => ({
+  ): { q?: string | undefined; language?: string | undefined; sort?: string | undefined } => ({
     ...(typeof s['q'] === 'string' && s['q'] ? { q: s['q'] } : {}),
     ...(typeof s['language'] === 'string' && s['language'] ? { language: s['language'] } : {}),
     ...(typeof s['sort'] === 'string' && s['sort'] ? { sort: s['sort'] } : {}),
@@ -24,7 +24,7 @@ function Favorites() {
 
   useEffect(() => setInput(s.q ?? ''), [s.q]);
 
-  const update = (v: { q?: string; language?: string; sort?: string }) =>
+  const update = (v: { q?: string | undefined; language?: string | undefined; sort?: string | undefined }) =>
     navigate({ to: '/favoris', search: { ...s, ...v }, resetScroll: false });
 
   const items = favorites

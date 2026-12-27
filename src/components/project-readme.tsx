@@ -262,7 +262,7 @@ export function Readme({
           const expandButton = doc.createElement('button');
           expandButton.type = 'button';
           expandButton.className = 'readme-media-expand';
-          expandButton.dataset.previewVideo = 'true';
+          expandButton.dataset['previewVideo'] = 'true';
           expandButton.setAttribute('aria-label', 'Ouvrir la vidéo dans un aperçu agrandi');
           expandButton.textContent = 'Agrandir la vidéo';
           video.after(expandButton);
