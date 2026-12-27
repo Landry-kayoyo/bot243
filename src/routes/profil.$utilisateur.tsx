@@ -60,7 +60,16 @@ function normalizeBlogUrl(blog: string | null | undefined): string | null {
 
 function DeveloperProfile() {
   const { utilisateur } = Route.useParams();
+  const router = useRouter();
   const { lastSearch } = useApp();
+
+  const goBack = () => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      router.history.back();
+      return;
+    }
+    void router.navigate({ to: lastSearch && lastSearch.startsWith('/explorer') ? lastSearch : '/explorer' });
+  };
 
   const [apiPage, setApiPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
