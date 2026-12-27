@@ -21,7 +21,7 @@ import {
 import { Button as BaseButton, type ButtonProps } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { hasLicense, type Repository, type SearchResult, languages } from '@/lib/catalogue';
+import { DOMAINS, getDomainOption, hasLicense, type Repository, type SearchResult, languages } from '@/lib/catalogue';
 import { isLink, repositorySuggestionsQuery } from '@/lib/github';
 import { buildSearchSuggestions, type MatchRange, type SearchSuggestion } from '@/lib/suggestions';
 import { useApp } from './catalogue-state';
