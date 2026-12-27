@@ -122,6 +122,64 @@ async function api<T>(path: string, accept = 'application/vnd.github+json'): Pro
 
 const path = (owner: string, repo: string) => `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
+async function userApi<T>(userPath: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`https://api.github.com/users/${userPath}`, {
+      headers: requestHeaders('application/vnd.github+json'),
+      signal: AbortSignal.timeout(12000),
+    });
+  } catch {
+    throw new GithubApiError('Impossible de contacter GitHub. Vérifiez votre connexion puis réessayez.', 0);
+  }
+  recordRateLimit(response.headers);
+  if (response.status === 404) {
+    throw new GithubApiError('Profil GitHub introuvable ou indisponible.', 404);
+  }
+  if (!response.ok) throw githubError(response.status, response.headers);
+  return response.json() as Promise<T>;
+}
+
+export interface GithubUser {
+  login: string;
+  id: number;
+  avatar_url: string;
+  html_url: string;
+  type: 'User' | 'Organization' | string;
+  name: string | null;
+  company: string | null;
+  blog: string | null;
+  location: string | null;
+  bio: string | null;
+  public_repos: number;
+  followers: number;
+  following: number;
+  created_at: string;
+}
+
+export const userQuery = (username: string) =>
+  queryOptions({
+    queryKey: ['github-user', username.toLowerCase()],
+    queryFn: () => userApi<GithubUser>(encodeURIComponent(username)),
+    staleTime: 1_800_000,
+    gcTime: 3_600_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+export const userReposQuery = (username: string, page = 1, perPage = 100) =>
+  queryOptions({
+    queryKey: ['github-user-repos', username.toLowerCase(), page, perPage],
+    queryFn: () =>
+      userApi<Repository[]>(
+        `${encodeURIComponent(username)}/repos?per_page=${perPage}&page=${page}&sort=updated&type=owner`,
+      ),
+    staleTime: 900_000,
+    gcTime: 3_600_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
 /**
  * Look up a repository that may already be present in any cached search query
  * so navigating to the detail page can render immediately while refreshing.

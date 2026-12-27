@@ -484,18 +484,16 @@ function OwnerAvatar({
   const login = repo.owner?.login || fallbackOwner;
   const avatarUrl = repo.owner?.avatar_url;
   const isOrg = repo.owner?.type === 'Organization';
-  const profileUrl = repo.owner?.html_url || `https://github.com/${encodeURIComponent(login)}`;
   const radiusClass = isOrg ? 'rounded-md' : 'rounded-full';
   const initial = (login[0] || '?').toUpperCase();
 
   return (
-    <a
-      href={profileUrl}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Link
+      to="/profil/$utilisateur"
+      params={{ utilisateur: login }}
       onClick={(e) => e.stopPropagation()}
-      aria-label={`Profil GitHub de ${login}`}
-      title={login}
+      aria-label={`Voir le profil de ${login}`}
+      title={`Profil de ${login}`}
       className={`relative z-[2] inline-flex shrink-0 items-center justify-center overflow-hidden border border-border/70 bg-emerald-500/10 text-[10px] font-semibold text-emerald-400 transition-transform duration-150 hover:scale-105 hover:border-emerald-500/50 ${radiusClass}`}
       style={{ width: size, height: size }}
     >
@@ -514,7 +512,7 @@ function OwnerAvatar({
       ) : (
         <span aria-hidden="true">{initial}</span>
       )}
-    </a>
+    </Link>
   );
 }
 
@@ -547,7 +545,14 @@ export function ProjectCard({
         <div className="pc-title flex items-center gap-2">
           <OwnerAvatar repo={repo} fallbackOwner={owner} size={22} />
           <div className="min-w-0 truncate">
-            <span className="pc-owner">{ownerLogin}</span>
+            <Link
+              to="/profil/$utilisateur"
+              params={{ utilisateur: ownerLogin }}
+              onClick={(e) => e.stopPropagation()}
+              className="pc-owner relative z-[2] transition-colors hover:text-emerald-400"
+            >
+              {ownerLogin}
+            </Link>
             <span className="pc-sep">/</span>
             <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
               {repo.name}
@@ -899,7 +904,15 @@ export function ProjectListRow({ repo }: { repo: Repository }) {
         <div className="project-list-title flex items-center gap-2">
           <OwnerAvatar repo={repo} fallbackOwner={owner} size={18} />
           <div className="min-w-0 truncate">
-            <span className="project-list-owner">{repo.owner?.login || owner}/</span>
+            <Link
+              to="/profil/$utilisateur"
+              params={{ utilisateur: repo.owner?.login || owner }}
+              onClick={(e) => e.stopPropagation()}
+              className="project-list-owner relative z-[2] transition-colors hover:text-emerald-400"
+            >
+              {repo.owner?.login || owner}
+            </Link>
+            <span className="project-list-owner">/</span>
             <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
               {repo.name}
             </Link>

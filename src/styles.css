@@ -443,6 +443,65 @@ a {
   }
 }
 
+.profile-hero {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--border) 88%, rgba(45, 212, 191, 0.25));
+  background: radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.09), transparent 55%), var(--card);
+  padding: 1.5rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.2s ease;
+}
+
+[data-theme='light'] .profile-hero {
+  background: radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.08), transparent 55%), var(--card);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.profile-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: color-mix(in srgb, var(--background) 55%, transparent);
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.profile-stat:hover {
+  border-color: rgba(45, 212, 191, 0.35);
+  transform: translateY(-1px);
+}
+
+.profile-stat strong {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+  line-height: 1.1;
+}
+
+.profile-stat span {
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+}
+
+.project-card {
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.project-card:hover {
+  border-color: rgba(45, 212, 191, 0.32);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24), 0 0 0 1px rgba(16, 185, 129, 0.08);
+}
+
+[data-theme='light'] .project-card:hover {
+  border-color: rgba(5, 150, 105, 0.32);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+}
+
 svg {
   flex-shrink: 0;
 }
