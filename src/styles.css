@@ -147,6 +147,39 @@ a {
   outline-offset: 2px;
 }
 
+[cmdk-input]:focus,
+[cmdk-input]:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.landing-anim {
+  animation: landing-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.landing-anim-1 { animation-delay: 0.04s; }
+.landing-anim-2 { animation-delay: 0.14s; }
+.landing-anim-3 { animation-delay: 0.24s; }
+.landing-anim-4 { animation-delay: 0.34s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-anim {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
 svg {
   flex-shrink: 0;
 }

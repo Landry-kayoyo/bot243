@@ -116,6 +116,13 @@ function AnimatedNetworkBg() {
   return <canvas ref={canvasRef} className="landing-canvas" aria-hidden="true" />;
 }
 
+const ESSENTIAL_DOMAINS = [
+  { id: 'cybersecurite', label: 'Cybersécurité' },
+  { id: 'web', label: 'Web' },
+  { id: 'mobile', label: 'Mobile' },
+  { id: 'reseaux', label: 'Réseaux' },
+];
+
 function Landing() {
   return (
     <div className="landing-minimal">
@@ -126,16 +133,40 @@ function Landing() {
       </div>
 
       <section className="landing-center" aria-label="Vector">
-        <h1>
+        <div className="landing-anim landing-anim-1 inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium tracking-wide text-emerald-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          Vector · Open source
+        </div>
+
+        <h1 className="landing-anim landing-anim-2">
           Trouvez les bons outils.
           <span>En un regard.</span>
         </h1>
-        <Button asChild className="btn-solid landing-cta-primary">
-          <Link to="/explorer">
-            Explorer
-            <ArrowRight size={16} />
-          </Link>
-        </Button>
+
+        <div className="landing-anim landing-anim-3 flex flex-wrap items-center justify-center gap-3">
+          <Button asChild className="btn-solid landing-cta-primary group transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]">
+            <Link to="/explorer">
+              Explorer
+              <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
+          </Button>
+        </div>
+
+        <nav
+          aria-label="Domaines"
+          className="landing-anim landing-anim-4 mt-2 flex flex-wrap items-center justify-center gap-2"
+        >
+          {ESSENTIAL_DOMAINS.map((domain) => (
+            <Link
+              key={domain.id}
+              to="/explorer"
+              search={{ domain: domain.id }}
+              className="rounded-full border border-border/70 bg-background/50 px-3.5 py-1.5 text-xs font-medium text-muted-foreground backdrop-blur-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-foreground"
+            >
+              {domain.label}
+            </Link>
+          ))}
+        </nav>
       </section>
     </div>
   );
