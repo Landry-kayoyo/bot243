@@ -4,6 +4,7 @@ export interface Repository {
   id: number; name: string; full_name: string; description: string | null;
   stargazers_count: number; language: string | null; license: { spdx_id: string; name: string } | null;
   updated_at: string; html_url: string; default_branch: string; archived: boolean; topics?: string[]; size?: number; open_issues_count?: number; created_at?: string; pushed_at?: string; homepage?: string | null;
+  owner?: { login: string; avatar_url?: string; html_url?: string; type?: string };
 }
 export interface SearchResult { items: Repository[]; total: number; error: string | null; remaining: string | null }
 export const languages = ['Python', 'Go', 'Rust', 'C', 'C++', 'JavaScript', 'TypeScript', 'Shell', 'Java', 'Ruby'];

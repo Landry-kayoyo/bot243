@@ -471,6 +471,53 @@ export function compactNumber(n: number) {
   return String(n);
 }
 
+function OwnerAvatar({
+  repo,
+  fallbackOwner,
+  size = 20,
+}: {
+  repo: Repository;
+  fallbackOwner: string;
+  size?: number;
+}) {
+  const [failed, setFailed] = useState(false);
+  const login = repo.owner?.login || fallbackOwner;
+  const avatarUrl = repo.owner?.avatar_url;
+  const isOrg = repo.owner?.type === 'Organization';
+  const profileUrl = repo.owner?.html_url || `https://github.com/${encodeURIComponent(login)}`;
+  const radiusClass = isOrg ? 'rounded-md' : 'rounded-full';
+  const initial = (login[0] || '?').toUpperCase();
+
+  return (
+    <a
+      href={profileUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      aria-label={`Profil GitHub de ${login}`}
+      title={login}
+      className={`relative z-[2] inline-flex shrink-0 items-center justify-center overflow-hidden border border-border/70 bg-emerald-500/10 text-[10px] font-semibold text-emerald-400 transition-transform duration-150 hover:scale-105 hover:border-emerald-500/50 ${radiusClass}`}
+      style={{ width: size, height: size }}
+    >
+      {avatarUrl && !failed ? (
+        <img
+          src={avatarUrl}
+          alt={login}
+          width={size}
+          height={size}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="h-full w-full object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span aria-hidden="true">{initial}</span>
+      )}
+    </a>
+  );
+}
+
 export function ProjectCard({
   repo,
   reason,
@@ -484,6 +531,7 @@ export function ProjectCard({
 }) {
   const { setDownload } = useApp();
   const [owner = '', depot = ''] = repo.full_name.split('/');
+  const ownerLogin = repo.owner?.login || owner;
   return (
     <article
       className={`project-card ${isDiscovery ? 'project-card-discovery' : ''}`}
@@ -496,12 +544,15 @@ export function ProjectCard({
         aria-label={`Ouvrir les détails de ${repo.full_name}`}
       />
       <div className="pc-top">
-        <div className="pc-title">
-          <span className="pc-owner">{owner}</span>
-          <span className="pc-sep">/</span>
-          <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
-            {repo.name}
-          </Link>
+        <div className="pc-title flex items-center gap-2">
+          <OwnerAvatar repo={repo} fallbackOwner={owner} size={22} />
+          <div className="min-w-0 truncate">
+            <span className="pc-owner">{ownerLogin}</span>
+            <span className="pc-sep">/</span>
+            <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
+              {repo.name}
+            </Link>
+          </div>
         </div>
         <FavoriteButton repo={repo} />
       </div>
@@ -845,11 +896,14 @@ export function ProjectListRow({ repo }: { repo: Repository }) {
         aria-label={`Ouvrir les détails de ${repo.full_name}`}
       />
       <div className="project-list-body">
-        <div className="project-list-title">
-          <span className="project-list-owner">{owner}/</span>
-          <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
-            {repo.name}
-          </Link>
+        <div className="project-list-title flex items-center gap-2">
+          <OwnerAvatar repo={repo} fallbackOwner={owner} size={18} />
+          <div className="min-w-0 truncate">
+            <span className="project-list-owner">{repo.owner?.login || owner}/</span>
+            <Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>
+              {repo.name}
+            </Link>
+          </div>
         </div>
         {repo.description && <p className="project-list-desc">{repo.description}</p>}
         <div className="project-list-meta">
