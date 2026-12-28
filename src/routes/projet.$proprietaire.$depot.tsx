@@ -46,8 +46,9 @@ import {
   safeUrl,
   type TreeEntry,
 } from '@/lib/github';
-import { hasLicense, searchRepositories } from '@/lib/catalogue';
-import { buildSimilarSearchQuery, rankSimilarRepositories } from '@/lib/recommendations';
+import { hasLicense, searchRepositories, type SearchResult } from '@/lib/catalogue';
+import { buildSimilarSearchQuery, buildTopicCoOccurrence, rankSimilarRepositories } from '@/lib/recommendations';
+import { scorecardQuery } from '@/lib/scorecard';
 import { tokenizeCode, detectLanguage } from '@/lib/highlight';
 import {
   Button,
@@ -235,6 +236,8 @@ function QuickStartCard({
     </section>
   );
 }
+
+const SCORECARD_PRIORITY = ['Maintained', 'Code-Review', 'Branch-Protection', 'Security-Policy', 'Vulnerabilities', 'Dependency-Update-Tool', 'Signed-Releases', 'Token-Permissions'];
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|svg|ico|bmp)$/i;
 const BINARY_EXT_RE = /\.(zip|tar|gz|7z|rar|exe|dll|so|dylib|bin|pdf|woff2?|ttf|otf|mp4|webm|mov|mp3|wav)$/i;
@@ -563,6 +566,7 @@ function Project() {
   const [loadReleases, setLoadReleases] = useState(false);
   const [loadLanguages, setLoadLanguages] = useState(false);
   const [loadSimilar, setLoadSimilar] = useState(false);
+  const [loadScorecard, setLoadScorecard] = useState(false);
 
   const cachedRepo =
     findCachedRepository(queryClient, proprietaire, depot) ??
@@ -594,6 +598,10 @@ function Project() {
     ...langQuery(proprietaire, depot),
     enabled: Boolean(repo) && loadLanguages,
   });
+  const scorecard = useQuery({
+    ...scorecardQuery(proprietaire, depot),
+    enabled: Boolean(repo) && loadScorecard,
+  });
   const tree = useQuery({
     ...treeQuery(proprietaire, depot, repo?.default_branch ?? 'main'),
     enabled: Boolean(repo),
@@ -609,16 +617,23 @@ function Project() {
     refetchOnWindowFocus: false,
   });
 
+  const topicCoOccurrence = useMemo(() => {
+    const cached = queryClient
+      .getQueriesData<SearchResult>({ queryKey: ['search'] })
+      .flatMap(([, result]) => result?.items ?? []);
+    return buildTopicCoOccurrence([
+      ...cached,
+      ...favorites,
+      ...viewedRepos,
+      ...(similarQuery.data?.items ?? []),
+      ...(repo ? [repo] : []),
+    ]);
+  }, [queryClient, favorites, viewedRepos, similarQuery.data?.items, repo]);
+
   const similarRepos = useMemo(() => {
     if (!repo || !similarQuery.data?.items?.length) return [];
-    return rankSimilarRepositories(
-      repo,
-      similarQuery.data.items,
-      readme.data?.content ?? '',
-      6,
-      0.25,
-    );
-  }, [repo, similarQuery.data?.items, readme.data?.content]);
+    return rankSimilarRepositories(repo, similarQuery.data.items, topicCoOccurrence, 6, 0.25);
+  }, [repo, similarQuery.data?.items, topicCoOccurrence]);
 
   const demos = repo ? findDemos(readme.data?.content ?? '', repo) : [];
 
@@ -702,6 +717,13 @@ function Project() {
   const visibleReleases = showAllReleases
     ? (releases.data ?? [])
     : (releases.data ?? []).slice(0, 1);
+  const scorecardChecks = [...(scorecard.data?.checks ?? [])]
+    .sort((a, b) => {
+      const aIndex = SCORECARD_PRIORITY.indexOf(a.name);
+      const bIndex = SCORECARD_PRIORITY.indexOf(b.name);
+      return (aIndex < 0 ? 999 : aIndex) - (bIndex < 0 ? 999 : bIndex);
+    })
+    .slice(0, 6);
 
   return (
     <div className="gh-page">
@@ -1036,6 +1058,55 @@ function Project() {
                 </li>
               )}
             </ul>
+          </section>
+
+          {/* OpenSSF Scorecard, fetched only on explicit demand */}
+          <section className="gh-side-section" aria-label="OpenSSF Scorecard">
+            <div className="gh-side-head">
+              <h2>OpenSSF Scorecard</h2>
+              {scorecard.data && <span className="gh-muted-meta">{scorecard.data.score.toFixed(1)}/10</span>}
+            </div>
+            {!loadScorecard ? (
+              <button
+                type="button"
+                className="gh-more-btn"
+                style={{ marginTop: 0 }}
+                onClick={() => setLoadScorecard(true)}
+              >
+                Charger le score OpenSSF
+              </button>
+            ) : scorecard.isPending ? (
+              <p className="gh-muted-meta">Chargement du score…</p>
+            ) : scorecard.error ? (
+              <div className="scorecard-error">
+                <p className="gh-muted-meta">{scorecard.error.message}</p>
+                <button type="button" className="gh-more-btn" onClick={() => void scorecard.refetch()}>
+                  Réessayer
+                </button>
+              </div>
+            ) : !scorecard.data ? (
+              <p className="gh-muted-meta">Non évalué</p>
+            ) : (
+              <>
+                <div className="scorecard-score" aria-label={`Score OpenSSF ${scorecard.data.score.toFixed(1)} sur 10`}>
+                  <strong>{scorecard.data.score.toFixed(1)}</strong>
+                  <span>/10</span>
+                </div>
+                {scorecardChecks.length > 0 ? (
+                  <ul className="scorecard-checks">
+                    {scorecardChecks.map((check) => (
+                      <li key={check.name}>
+                        <span>{check.name}</span>
+                        <strong>{check.score}/10</strong>
+                        {check.reason && <small>{check.reason}</small>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="gh-muted-meta">Aucun détail de contrôle disponible.</p>
+                )}
+              </>
+            )}
           </section>
 
           {/* Langages */}

@@ -11,7 +11,8 @@ import {
   Clock,
   X,
 } from 'lucide-react';
-import { csvFor } from '@/lib/catalogue';
+import { csvFor, rankRepositoriesByQuality } from '@/lib/catalogue';
+import { translateFrenchQuery } from '@/lib/french-search';
 import { resultsQuery, parseGithubLink, isLink, detailQuery, fileSize, metadata } from '@/lib/github';
 import {
   Button,
@@ -40,8 +41,8 @@ export const Route = createFileRoute('/explorer')({
     ...(typeof s['q'] === 'string' && s['q'] ? { q: s['q'] } : {}),
     ...(typeof s['domain'] === 'string' && s['domain'] ? { domain: s['domain'] } : {}),
     ...(typeof s['language'] === 'string' && s['language'] ? { language: s['language'] } : {}),
-    ...(Number(s['page']) > 1 ? { page: Math.min(84, Math.floor(Number(s['page']))) } : {}),
-    ...(s['sort'] === 'updated' || s['sort'] === 'relevance' || s['sort'] === 'name'
+    ...(Number(s['page']) > 1 ? { page: Math.min(34, Math.floor(Number(s['page']))) } : {}),
+    ...(s['sort'] === 'quality' || s['sort'] === 'updated' || s['sort'] === 'relevance' || s['sort'] === 'name'
       ? { sort: s['sort'] }
       : {}),
     ...(s['view'] === 'favorites' ? { view: 'favorites' } : {}),
@@ -51,7 +52,7 @@ export const Route = createFileRoute('/explorer')({
     domain: search.domain ?? '',
     language: search.language ?? '',
     page: search.page ?? 1,
-    sort: search.sort === 'name' ? 'stars' : (search.sort ?? 'stars'),
+    sort: search.sort === 'name' ? 'stars' : (search.sort ?? 'quality'),
     skip: search.view === 'favorites',
   }),
   loader: ({ context, deps }) =>
@@ -87,7 +88,7 @@ function Catalogue() {
   const domain = search.domain ?? '';
   const language = search.language ?? '';
   const page = search.page ?? 1;
-  const sort = search.sort ?? 'stars';
+  const sort = search.sort ?? 'quality';
 
   const { setLastSearch, setDownload, favorites, viewedRepos, addSearchHistory } = useApp();
 
@@ -100,6 +101,7 @@ function Catalogue() {
     typeof window !== 'undefined' && window.innerWidth < 640 ? 'list' : 'grid',
   );
   const [manualView, setManualView] = useState(false);
+  const actualQuery = q && !isLink(q) ? translateFrenchQuery(q) : '';
 
   useEffect(() => {
     if (manualView || typeof window === 'undefined') return;
@@ -155,6 +157,7 @@ function Catalogue() {
     if (sort === 'name') {
       return [...rawItems].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
     }
+    if (sort === 'quality') return rankRepositoriesByQuality(rawItems);
     return rawItems;
   }, [rawItems, sort]);
 
@@ -185,6 +188,11 @@ function Catalogue() {
           loading={isFetching}
           enableHistory
         />
+        {actualQuery && (
+          <p className="search-query-echo" aria-live="polite">
+            Recherche : <code>{actualQuery}</code>
+          </p>
+        )}
       </section>
 
       {isLink(input) && !link && (
@@ -340,8 +348,10 @@ function Catalogue() {
             <Filters
               domain={domain}
               language={language}
+              sort={sort}
               onDomain={(v) => void update({ domain: v || undefined, page: undefined })}
               onLanguage={(v) => void update({ language: v || undefined, page: undefined })}
+              onSort={(v) => void update({ sort: v === 'quality' ? undefined : v, page: undefined })}
             />
           </div>
         </div>
@@ -365,7 +375,7 @@ function Catalogue() {
           </div>
         )}
 
-        {!isLink(q) && items.length > 0 && page * 12 < Math.min(data.total, 1000) && (
+        {!isLink(q) && items.length > 0 && page * 30 < Math.min(data.total, 1000) && (
           <div className="load-more">
             <Button
               variant="outline"

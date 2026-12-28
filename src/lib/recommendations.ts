@@ -81,8 +81,50 @@ export function pickSpecificTopics(topics: string[] | undefined, limit = 3): str
     .slice(0, limit);
 }
 
-export function recencyScore(updatedAt: string): number {
-  const ts = Date.parse(updatedAt);
+export type TopicCoOccurrence = Map<string, Map<string, number>>;
+
+/** Learn topic links only from repositories already loaded in the browser. */
+export function buildTopicCoOccurrence(repositories: Repository[]): TopicCoOccurrence {
+  const coOccurrence: TopicCoOccurrence = new Map();
+  for (const repo of repositories) {
+    const topics = [...new Set((repo.topics ?? []).map((topic) => topic.toLowerCase()))].slice(0, 12);
+    for (let i = 0; i < topics.length; i++) {
+      const a = topics[i];
+      if (!a) continue;
+      for (let j = i + 1; j < topics.length; j++) {
+        const b = topics[j];
+        if (!b) continue;
+        for (const [from, to] of [[a, b], [b, a]] as const) {
+          const links = coOccurrence.get(from) ?? new Map<string, number>();
+          links.set(to, (links.get(to) ?? 0) + 1);
+          coOccurrence.set(from, links);
+        }
+      }
+    }
+  }
+  return coOccurrence;
+}
+
+function relatedTopicSimilarity(
+  targetTopics: Set<string>,
+  candidateTopics: string[],
+  coOccurrence: TopicCoOccurrence,
+): { score: number; pairs: { target: string; candidate: string; count: number }[] } {
+  const pairs: { target: string; candidate: string; count: number }[] = [];
+  for (const candidate of new Set(candidateTopics)) {
+    for (const target of targetTopics) {
+      if (candidate === target) continue;
+      const count = coOccurrence.get(candidate)?.get(target) ?? 0;
+      if (count > 0) pairs.push({ target, candidate, count });
+    }
+  }
+  pairs.sort((a, b) => b.count - a.count);
+  const total = pairs.reduce((sum, pair) => sum + pair.count, 0);
+  return { score: Math.min(0.6, (total / 2) * 0.6), pairs };
+}
+
+export function recencyScore(pushedAt?: string, updatedAt?: string): number {
+  const ts = Date.parse(pushedAt || updatedAt || '');
   if (Number.isNaN(ts)) return 0.1;
   const days = (Date.now() - ts) / 86_400_000;
   if (days <= 30) return 1.0;
@@ -117,6 +159,7 @@ export function scoreSimilarRepo(
   target: Repository,
   candidate: Repository,
   targetReadmeSnippet = '',
+  coOccurrence: TopicCoOccurrence = new Map(),
 ): { score: number; reason: string } {
   const targetTopics = new Set((target.topics ?? []).map((t) => t.toLowerCase()));
   const candTopics = (candidate.topics ?? []).map((t) => t.toLowerCase());
@@ -128,6 +171,8 @@ export function scoreSimilarRepo(
     const maxW = [...targetTopics].reduce((sum, t) => sum + topicWeight(t), 0);
     topicSim = Math.min(1, commonW / Math.max(1, maxW * 0.6));
   }
+  const related = relatedTopicSimilarity(targetTopics, candTopics, coOccurrence);
+  topicSim = Math.min(1, topicSim + related.score);
 
   const targetKw = extractKeywords(
     `${target.name} ${target.description ?? ''} ${targetReadmeSnippet.slice(0, 600)}`,
@@ -144,7 +189,7 @@ export function scoreSimilarRepo(
       ? 1
       : 0;
 
-  const activitySim = recencyScore(candidate.updated_at);
+  const activitySim = recencyScore(candidate.pushed_at, candidate.updated_at);
   const popSim = popularityScore(candidate.stargazers_count);
 
   const score =
@@ -154,6 +199,9 @@ export function scoreSimilarRepo(
   const reasons: string[] = [];
   if (rareCommonTopics.length > 0) {
     reasons.push(`Sujets communs : ${rareCommonTopics.slice(0, 3).join(', ')}`);
+  } else if (related.pairs.length > 0) {
+    const pair = related.pairs[0]!;
+    reasons.push(`Sujets liés : ${pair.target} ↔ ${pair.candidate}`);
   } else if (commonKw.length > 0) {
     reasons.push(`Mots clés : ${commonKw.slice(0, 3).join(', ')}`);
   }
@@ -172,7 +220,7 @@ export function scoreSimilarRepo(
 export function rankSimilarRepositories(
   target: Repository,
   candidates: Repository[],
-  readmeSnippet = '',
+  coOccurrence: TopicCoOccurrence = new Map(),
   limit = 6,
   minScore = 0.25,
 ): ScoredRepository[] {
@@ -187,7 +235,7 @@ export function rankSimilarRepositories(
     if ((cand as Repository & { fork?: boolean }).fork) continue;
     seen.add(cand.id);
 
-    const { score, reason } = scoreSimilarRepo(target, cand, readmeSnippet);
+    const { score, reason } = scoreSimilarRepo(target, cand, '', coOccurrence);
     if (score >= minScore) {
       scored.push({ repo: cand, score, reason });
     }
@@ -238,7 +286,7 @@ export function buildRecommendations(
     const seenPenalty = Math.min(0.6, (signals.seenCounts[repo.id] ?? 0) * 0.15);
     const score =
       Math.max(0, Math.min(1, affinity * 0.25)) * 0.5 +
-      recencyScore(repo.updated_at) * 0.25 +
+      recencyScore(repo.pushed_at, repo.updated_at) * 0.25 +
       popularityScore(repo.stargazers_count) * 0.25 -
       seenPenalty;
 

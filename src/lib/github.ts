@@ -1,5 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { searchRepositories, type Repository, type SearchResult } from './catalogue';
+import { rankRepositoriesByQuality, searchRepositories, type Repository, type SearchResult } from './catalogue';
 
 export interface RateLimitState {
   remaining: number | null;
@@ -254,6 +254,15 @@ export const releasesQuery = (owner: string, repo: string) =>
     refetchOnMount: false,
   });
 
+export async function fetchLatestRelease(owner: string, repo: string): Promise<Release | null> {
+  try {
+    return await api<Release>(`${path(owner, repo)}/releases/latest`);
+  } catch (error) {
+    if (error instanceof GithubApiError && error.status === 404) return null;
+    throw error;
+  }
+}
+
 export const langQuery = (owner: string, repo: string) =>
   queryOptions({
     queryKey: ['languages', owner, repo],
@@ -325,9 +334,10 @@ export const resultsQuery = (q: string, language: string, pages: number, sort: s
         last = await searchRepositories(q, language, p, sort, domain);
         if (last.error) break;
         items.push(...last.items);
-        if (p * 12 >= Math.min(last.total, 1000)) break;
+        if (p * 30 >= Math.min(last.total, 1000)) break;
       }
-      return { ...last, items: [...new Map(items.map((r) => [r.id, r])).values()] };
+      const uniqueItems = [...new Map(items.map((r) => [r.id, r])).values()];
+      return { ...last, items: sort === 'quality' ? rankRepositoriesByQuality(uniqueItems) : uniqueItems };
     },
     staleTime: 300000,
     retry: false,

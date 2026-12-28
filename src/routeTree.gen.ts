@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExplorerRouteImport } from './routes/explorer'
 import { Route as FavorisRouteImport } from './routes/favoris'
 import { Route as TelechargementsRouteImport } from './routes/telechargements'
+import { Route as ProfilUtilisateurRouteImport } from './routes/profil.$utilisateur'
 import { Route as ProjetProprietaireDepotRouteImport } from './routes/projet.$proprietaire.$depot'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const TelechargementsRoute = TelechargementsRouteImport.update({
   path: '/telechargements',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfilUtilisateurRoute = ProfilUtilisateurRouteImport.update({
+  id: '/profil/$utilisateur',
+  path: '/profil/$utilisateur',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProjetProprietaireDepotRoute = ProjetProprietaireDepotRouteImport.update({
   id: '/projet/$proprietaire/$depot',
   path: '/projet/$proprietaire/$depot',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/explorer': typeof ExplorerRoute
   '/favoris': typeof FavorisRoute
   '/telechargements': typeof TelechargementsRoute
+  '/profil/$utilisateur': typeof ProfilUtilisateurRoute
   '/projet/$proprietaire/$depot': typeof ProjetProprietaireDepotRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/explorer': typeof ExplorerRoute
   '/favoris': typeof FavorisRoute
   '/telechargements': typeof TelechargementsRoute
+  '/profil/$utilisateur': typeof ProfilUtilisateurRoute
   '/projet/$proprietaire/$depot': typeof ProjetProprietaireDepotRoute
 }
 export interface FileRoutesById {
@@ -61,6 +69,7 @@ export interface FileRoutesById {
   '/explorer': typeof ExplorerRoute
   '/favoris': typeof FavorisRoute
   '/telechargements': typeof TelechargementsRoute
+  '/profil/$utilisateur': typeof ProfilUtilisateurRoute
   '/projet/$proprietaire/$depot': typeof ProjetProprietaireDepotRoute
 }
 export interface FileRouteTypes {
@@ -70,6 +79,7 @@ export interface FileRouteTypes {
     | '/explorer'
     | '/favoris'
     | '/telechargements'
+    | '/profil/$utilisateur'
     | '/projet/$proprietaire/$depot'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -77,6 +87,7 @@ export interface FileRouteTypes {
     | '/explorer'
     | '/favoris'
     | '/telechargements'
+    | '/profil/$utilisateur'
     | '/projet/$proprietaire/$depot'
   id:
     | '__root__'
@@ -84,6 +95,7 @@ export interface FileRouteTypes {
     | '/explorer'
     | '/favoris'
     | '/telechargements'
+    | '/profil/$utilisateur'
     | '/projet/$proprietaire/$depot'
   fileRoutesById: FileRoutesById
 }
@@ -92,6 +104,7 @@ export interface RootRouteChildren {
   ExplorerRoute: typeof ExplorerRoute
   FavorisRoute: typeof FavorisRoute
   TelechargementsRoute: typeof TelechargementsRoute
+  ProfilUtilisateurRoute: typeof ProfilUtilisateurRoute
   ProjetProprietaireDepotRoute: typeof ProjetProprietaireDepotRoute
 }
 
@@ -125,6 +138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TelechargementsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profil/$utilisateur': {
+      id: '/profil/$utilisateur'
+      path: '/profil/$utilisateur'
+      fullPath: '/profil/$utilisateur'
+      preLoaderRoute: typeof ProfilUtilisateurRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/projet/$proprietaire/$depot': {
       id: '/projet/$proprietaire/$depot'
       path: '/projet/$proprietaire/$depot'
@@ -140,6 +160,7 @@ const rootRouteChildren: RootRouteChildren = {
   ExplorerRoute: ExplorerRoute,
   FavorisRoute: FavorisRoute,
   TelechargementsRoute: TelechargementsRoute,
+  ProfilUtilisateurRoute: ProfilUtilisateurRoute,
   ProjetProprietaireDepotRoute: ProjetProprietaireDepotRoute,
 }
 export const routeTree = rootRouteImport

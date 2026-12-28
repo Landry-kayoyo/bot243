@@ -21,7 +21,8 @@ import {
 import { Button as BaseButton, type ButtonProps } from './ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { DOMAINS, getDomainOption, hasLicense, type Repository, type SearchResult, languages } from '@/lib/catalogue';
+import { DOMAINS, getDomainOption, hasLicense, qualityScore, type Repository, type SearchResult, languages } from '@/lib/catalogue';
+import type { FavoriteReleaseState } from '@/lib/release-alerts';
 import { isLink, repositorySuggestionsQuery } from '@/lib/github';
 import { buildSearchSuggestions, type MatchRange, type SearchSuggestion } from '@/lib/suggestions';
 import { useApp } from './catalogue-state';
@@ -425,11 +426,12 @@ export function Filters({
       {onSort && (
         <div>
           <span className="field-label">Trier par</span>
-          <Select value={sort ?? 'stars'} onValueChange={onSort}>
+          <Select value={sort ?? 'quality'} onValueChange={onSort}>
             <SelectTrigger aria-label="Trier les projets">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value="quality">Qualité</SelectItem>
               <SelectItem value="stars">Étoiles</SelectItem>
               <SelectItem value="updated">Date de mise à jour</SelectItem>
               <SelectItem value="relevance">Pertinence</SelectItem>
@@ -523,15 +525,20 @@ export function ProjectCard({
   reason,
   isDiscovery = false,
   onDismiss,
+  releaseAlert,
+  onMarkReleaseSeen,
 }: {
   repo: Repository;
   reason?: string;
   isDiscovery?: boolean;
   onDismiss?: () => void;
+  releaseAlert?: FavoriteReleaseState | undefined;
+  onMarkReleaseSeen?: () => void;
 }) {
   const { setDownload } = useApp();
   const [owner = '', depot = ''] = repo.full_name.split('/');
   const ownerLogin = repo.owner?.login || owner;
+  const quality = qualityScore(repo);
   return (
     <article
       className={`project-card ${isDiscovery ? 'project-card-discovery' : ''}`}
@@ -570,6 +577,17 @@ export function ProjectCard({
         </div>
       )}
 
+      {releaseAlert?.hasNew && (
+        <div className="release-alert">
+          <Badge variant="accent">Nouvelle version{releaseAlert.tag ? ` · ${releaseAlert.tag}` : ''}</Badge>
+          {onMarkReleaseSeen && (
+            <button type="button" className="release-alert-seen" onClick={onMarkReleaseSeen}>
+              Marquer comme vu
+            </button>
+          )}
+        </div>
+      )}
+
       {repo.description ? (
         <p className="pc-desc">{repo.description}</p>
       ) : (
@@ -581,6 +599,10 @@ export function ProjectCard({
           <span className="pc-stars">
             <Star size={12} />
             {compactNumber(repo.stargazers_count)}
+          </span>
+          <span className="quality-score" title={`Qualité ${quality}/100 : étoiles par mois, dernier commit, licence et issues`}>
+            <ShieldCheck size={12} />
+            {quality}
           </span>
           {repo.language && (
             <span className="pc-lang">
@@ -894,6 +916,7 @@ export function ConfirmDialog({
 export function ProjectListRow({ repo }: { repo: Repository }) {
   const { setDownload } = useApp();
   const [owner = '', depot = ''] = repo.full_name.split('/');
+  const quality = qualityScore(repo);
   return (
     <article className="project-list-row" aria-label={repo.full_name}>
       <Link
@@ -925,6 +948,10 @@ export function ProjectListRow({ repo }: { repo: Repository }) {
           <span className="pc-stars">
             <Star size={11} />
             {compactNumber(repo.stargazers_count)}
+          </span>
+          <span className="quality-score" title={`Qualité ${quality}/100 : étoiles par mois, dernier commit, licence et issues`}>
+            <ShieldCheck size={11} />
+            {quality}
           </span>
           {repo.language && (
             <span>

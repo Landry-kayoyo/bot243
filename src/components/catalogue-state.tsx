@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { Bookmark, Download, Compass, Shield, Sun, Moon, Search, Smartphone, TriangleAlert } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { archiveUrl, DOMAINS, hasLicense, type Repository } from '@/lib/catalogue';
-import { safeUrl, fileSize, releasesQuery, getRateLimit, subscribeRateLimit, type RateLimitState } from '@/lib/github';
+import { safeUrl, fileSize, releasesQuery, getRateLimit, subscribeRateLimit, fetchLatestRelease, GithubApiError, type RateLimitState } from '@/lib/github';
 import { useIsFetching, useQuery } from '@tanstack/react-query';
+import { nextReleaseState, selectFavoritesForReleaseCheck, type FavoriteReleaseState } from '@/lib/release-alerts';
 import { Button, ConfirmDialog, ErrorState, Badge, ListSkeleton, TopProgressBar } from './catalogue-ui';
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from './ui/command';
 
@@ -31,6 +32,7 @@ interface State {
   viewedRepos: Repository[];
   dismissed: DismissedData;
   seenCounts: Record<number, number>;
+  releaseAlerts: Record<string, FavoriteReleaseState>;
   ready: boolean;
   toggleFavorite: (r: Repository) => void;
   setDownload: (r: Repository | null) => void;
@@ -43,6 +45,7 @@ interface State {
   recordViewedRepo: (r: Repository) => void;
   dismissRepo: (r: Repository) => void;
   markSeen: (ids: number[]) => void;
+  markReleaseSeen: (fullName: string) => void;
   lastSearch: string;
   setLastSearch: (s: string) => void;
 }
@@ -72,7 +75,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [viewedRepos, setViewedRepos] = useState<Repository[]>([]);
   const [dismissed, setDismissed] = useState<DismissedData>({ ids: [], topics: {} });
   const [seenCounts, setSeenCounts] = useState<Record<number, number>>({});
+  const [releaseAlerts, setReleaseAlerts] = useState<Record<string, FavoriteReleaseState>>({});
   const [ready, setReady] = useState(false);
+  const releaseCheckRunning = useRef(false);
   const [download, setDownload] = useState<Repository | null>(null);
   const [lastSearch, setLastSearch] = useState('/');
 
@@ -84,6 +89,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const vr = safeRead<unknown>('kaliscope-viewed', []);
       const dm = safeRead<unknown>('kaliscope-dismissed', { ids: [], topics: {} });
       const sc = safeRead<unknown>('kaliscope-seen', {});
+      const ra = safeRead<unknown>('kaliscope-release-alerts', {});
 
       if (Array.isArray(f)) {
         setFavorites(
@@ -134,6 +140,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       if (sc && typeof sc === 'object') {
         setSeenCounts(sc as Record<number, number>);
+      }
+      if (ra && typeof ra === 'object' && !Array.isArray(ra)) {
+        const valid = Object.entries(ra as Record<string, unknown>).flatMap(([key, value]) => {
+          if (!value || typeof value !== 'object') return [];
+          const state = value as Partial<FavoriteReleaseState>;
+          if (typeof state.checkedAt !== 'string' || (state.tag !== null && typeof state.tag !== 'string')) return [];
+          return [[key, { tag: state.tag ?? null, checkedAt: state.checkedAt, hasNew: Boolean(state.hasNew) }]];
+        });
+        setReleaseAlerts(Object.fromEntries(valid));
       }
     } catch {
       toast.error('Impossible de lire vos données locales.');
@@ -274,6 +289,47 @@ export function AppProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const markReleaseSeen = useCallback((fullName: string) => {
+    const key = fullName.toLowerCase();
+    setReleaseAlerts((prev) => {
+      const current = prev[key];
+      if (!current?.hasNew) return prev;
+      const next = { ...prev, [key]: { ...current, hasNew: false } };
+      save('kaliscope-release-alerts', next);
+      return next;
+    });
+    toast.success('Nouvelle version marquée comme vue');
+  }, [save]);
+
+  useEffect(() => {
+    if (!ready || !favorites.length || releaseCheckRunning.current) return;
+    const lastCheckAt = safeRead<string>('kaliscope-release-last-check', '');
+    const candidates = selectFavoritesForReleaseCheck(favorites, releaseAlerts, lastCheckAt || null);
+    if (!candidates.length) return;
+
+    releaseCheckRunning.current = true;
+    save('kaliscope-release-last-check', new Date().toISOString());
+    void (async () => {
+      for (const favorite of candidates) {
+        const [owner = '', name = ''] = favorite.full_name.split('/');
+        if (!owner || !name) continue;
+        try {
+          const latest = await fetchLatestRelease(owner, name);
+          const checkedAt = new Date().toISOString();
+          const key = favorite.full_name.toLowerCase();
+          setReleaseAlerts((prev) => {
+            const next = { ...prev, [key]: nextReleaseState(prev[key], latest?.tag_name ?? null, checkedAt) };
+            save('kaliscope-release-alerts', next);
+            return next;
+          });
+        } catch (error) {
+          if (error instanceof GithubApiError && error.isRateLimit) break;
+        }
+      }
+      releaseCheckRunning.current = false;
+    })();
+  }, [ready, favorites, releaseAlerts, save]);
+
   return (
     <Context.Provider
       value={{
@@ -283,6 +339,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         viewedRepos,
         dismissed,
         seenCounts,
+        releaseAlerts,
         ready,
         toggleFavorite,
         setDownload,
@@ -295,6 +352,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         recordViewedRepo,
         dismissRepo,
         markSeen,
+        markReleaseSeen,
         lastSearch,
         setLastSearch,
       }}

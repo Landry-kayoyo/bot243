@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '@/components/catalogue-state';
 import { Button, SearchBar, ProjectCard, EmptyState, Filters } from '@/components/catalogue-ui';
 import { metadata } from '@/lib/github';
+import { rankRepositoriesByQuality } from '@/lib/catalogue';
 
 export const Route = createFileRoute('/favoris')({
   validateSearch: (
@@ -17,7 +18,7 @@ export const Route = createFileRoute('/favoris')({
 });
 
 function Favorites() {
-  const { favorites } = useApp();
+  const { favorites, releaseAlerts, markReleaseSeen } = useApp();
   const s = Route.useSearch();
   const navigate = Route.useNavigate();
   const [input, setInput] = useState(s.q ?? '');
@@ -27,17 +28,18 @@ function Favorites() {
   const update = (v: { q?: string | undefined; language?: string | undefined; sort?: string | undefined }) =>
     navigate({ to: '/favoris', search: { ...s, ...v }, resetScroll: false });
 
-  const items = favorites
-    .filter(
-      (r) =>
-        (!s.language || r.language === s.language) &&
-        (!s.q || r.full_name.toLowerCase().includes(s.q.toLowerCase())),
-    )
-    .sort((a, b) =>
-      s.sort === 'updated'
-        ? b.updated_at.localeCompare(a.updated_at)
-        : b.stargazers_count - a.stargazers_count,
-    );
+  const filtered = favorites.filter(
+    (r) =>
+      (!s.language || r.language === s.language) &&
+      (!s.q || r.full_name.toLowerCase().includes(s.q.toLowerCase())),
+  );
+  const items = s.sort === 'updated'
+    ? filtered.sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+    : s.sort === 'stars'
+      ? filtered.sort((a, b) => b.stargazers_count - a.stargazers_count)
+      : s.sort === 'relevance'
+        ? filtered
+        : rankRepositoriesByQuality(filtered);
 
   return (
     <>
@@ -63,9 +65,9 @@ function Favorites() {
         <div className="toolbar-v3-filters">
           <Filters
             language={s.language ?? ''}
-            sort={s.sort ?? 'stars'}
+            sort={s.sort ?? 'quality'}
             onLanguage={(v) => void update({ language: v || undefined })}
-            onSort={(v) => void update({ sort: v === 'stars' ? undefined : v })}
+            onSort={(v) => void update({ sort: v === 'quality' ? undefined : v })}
           />
         </div>
       </div>
@@ -86,7 +88,12 @@ function Favorites() {
       {items.length > 0 && (
         <div className="project-grid">
           {items.map((r) => (
-            <ProjectCard key={r.id} repo={r} />
+            <ProjectCard
+              key={r.id}
+              repo={r}
+              releaseAlert={releaseAlerts[r.full_name.toLowerCase()]}
+              onMarkReleaseSeen={() => markReleaseSeen(r.full_name)}
+            />
           ))}
         </div>
       )}

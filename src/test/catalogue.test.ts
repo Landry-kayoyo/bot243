@@ -12,7 +12,7 @@ import {
 const repo: Repository = {
   id: 1, name: 'audit', full_name: 'community/audit', description: 'Projet; "test"',
   stargazers_count: 100, language: 'Python', license: { spdx_id: 'MIT', name: 'MIT License' },
-  updated_at: '2026-12-01T12:00:00Z', html_url: 'https://github.com/community/audit',
+  updated_at: '2026-12-01T12:00:00Z', pushed_at: '2026-12-20T12:00:00Z', created_at: '2025-12-28T12:00:00Z', open_issues_count: 2, html_url: 'https://github.com/community/audit',
   default_branch: 'dev/security', archived: false,
 };
 afterEach(() => vi.unstubAllGlobals());
@@ -29,12 +29,13 @@ describe('Catalogue public', () => {
   it('exclut les archives même lorsque le sujet contient une instruction contraire', () => {
     expect(buildQuery('osint archived:true', 'Python')).toBe('osint archived:false fork:false language:"Python"');
   });
-  it('recherche sans jeton et trie par étoiles décroissantes', async () => {
+  it('recherche 30 dépôts sans jeton pour le reclassement qualité', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ items: [repo, { ...repo, id: 2, archived: true }], total_count: 2 })));
     vi.stubGlobal('fetch', fetchMock);
     const result = await searchRepositories('osint', 'Python', 1);
     const [url, options] = fetchMock.mock.calls[0] ?? [];
     expect(String(url)).toContain('sort=stars&order=desc');
+    expect(String(url)).toContain('per_page=30');
     expect(options.headers).toEqual({ Accept: 'application/vnd.github+json' });
     expect(result.items).toHaveLength(1);
   });
