@@ -397,6 +397,7 @@ function AppChrome({ children }: { children: ReactNode }) {
       const l = localStorage.getItem('kaliscope-theme') === 'light';
       setLight(l);
       document.documentElement.dataset['theme'] = l ? 'light' : 'dark';
+      document.documentElement.style.colorScheme = l ? 'light' : 'dark';
     } catch {
       /* Default dark remains available. */
     }
@@ -440,6 +441,7 @@ function AppChrome({ children }: { children: ReactNode }) {
     const next = !light;
     setLight(next);
     document.documentElement.dataset['theme'] = next ? 'light' : 'dark';
+    document.documentElement.style.colorScheme = next ? 'light' : 'dark';
     try {
       localStorage.setItem('kaliscope-theme', next ? 'light' : 'dark');
     } catch {

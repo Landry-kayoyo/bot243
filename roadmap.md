@@ -1,7 +1,5 @@
 # Travail en cours
-- [x] Ajouter le tri Qualité par défaut, 30 résultats par page et la fraîcheur basée sur pushed_at.
-- [x] Ajouter la traduction locale français → anglais et afficher la requête envoyée.
-- [x] Ajouter OpenSSF Scorecard à la demande sur la fiche projet.
-- [x] Améliorer les projets similaires par co-occurrence des topics, sans README candidat.
-- [x] Ajouter les alertes de nouvelles versions des favoris, limitées à 15 par 24 h.
-- [x] Mettre à jour les tests, vérifier le build et les parcours mobile/ordinateur, puis committer.
+- [x] Enrichir l’accueil Vector : recherche directe, domaines, découvertes, avantages et étapes.
+- [x] Alléger le réseau animé, retirer les halos et généraliser les informations Google.
+- [x] Vérifier les parcours ordinateur et mobile, les tests et enregistrer les changements.
+- [x] Supprimer le flash sombre à l’actualisation en thème clair et ajouter des animations discrètes à l’accueil.
