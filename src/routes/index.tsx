@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
-import { ArrowRight, Search, ShieldCheck, ChartNoAxesCombined, UserRoundCheck, Download, Check } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Search, ShieldCheck, ChartNoAxesCombined, UserRoundCheck, Download, Check, Star, Code2, Scale, Box, Globe, Smartphone, Network } from 'lucide-react';
 import { isLink, metadata } from '@/lib/github';
-import { searchRepositories } from '@/lib/catalogue';
+import { searchRepositories, qualityScore, hasLicense, type Repository } from '@/lib/catalogue';
 import { translateFrenchQuery } from '@/lib/french-search';
 import { useApp } from '@/components/catalogue-state';
-import { Button, SearchBar, ProjectCard, Skeleton, EmptyState, ErrorState } from '@/components/catalogue-ui';
+import { Button, SearchBar, FavoriteButton, compactNumber, Skeleton, EmptyState, ErrorState } from '@/components/catalogue-ui';
 
 const discoveryQuery = () => queryOptions({
   queryKey: ['search', 'landing-discovery'],
@@ -135,10 +135,10 @@ function AnimatedNetworkBg() {
 }
 
 const ESSENTIAL_DOMAINS = [
-  { id: 'cybersecurite', label: 'Cybersécurité' },
-  { id: 'web', label: 'Web' },
-  { id: 'mobile', label: 'Mobile' },
-  { id: 'reseaux', label: 'Réseaux' },
+  { id: 'cybersecurite', label: 'Cybersécurité', icon: ShieldCheck },
+  { id: 'web', label: 'Web', icon: Globe },
+  { id: 'mobile', label: 'Mobile', icon: Smartphone },
+  { id: 'reseaux', label: 'Réseaux', icon: Network },
 ];
 
 const BENEFITS = [
@@ -148,11 +148,42 @@ const BENEFITS = [
   { icon: Download, title: 'Le ZIP, directement', text: 'Téléchargez le code source depuis la fiche, sans détour et sans exécution automatique.' },
 ];
 
+function LandingProjectCard({ repo }: { repo: Repository }) {
+  const { setDownload } = useApp();
+  const [owner = '', depot = ''] = repo.full_name.split('/');
+  const quality = qualityScore(repo);
+  return (
+    <article className="home-project-card" aria-label={repo.full_name}>
+      <div className="home-project-top">
+        <span className="home-icon-tile" aria-hidden="true"><Box size={22} strokeWidth={1.5} /></span>
+        <FavoriteButton repo={repo} />
+      </div>
+      <div className="home-project-identity">
+        <span className="home-project-owner">{owner}</span>
+        <h3><Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>{repo.name}</Link></h3>
+      </div>
+      <div className="home-project-score" title="Score de qualité : popularité, activité, licence et issues. Ce n’est pas une note de sécurité.">
+        <div><span className="home-project-label">Qualité du projet</span><span className="home-project-score-value">{quality}<small>/100</small></span></div>
+        <span className="home-project-score-icon" aria-hidden="true"><ChartNoAxesCombined size={24} strokeWidth={1.5} /></span>
+      </div>
+      <div className="home-project-facts">
+        <span><Star size={15} strokeWidth={1.5} />{compactNumber(repo.stargazers_count)} étoiles</span>
+        <span><Code2 size={15} strokeWidth={1.5} />{repo.language || 'Non précisé'}</span>
+        <span className={!hasLicense(repo) ? 'home-license-missing' : ''}><Scale size={15} strokeWidth={1.5} />{hasLicense(repo) ? repo.license?.spdx_id : 'Sans licence'}</span>
+      </div>
+      <div className="home-project-actions">
+        <Link className="home-project-detail" to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }}>Voir la fiche<ArrowUpRight size={17} /></Link>
+        <Button variant="ghost" size="icon" aria-label={`Télécharger ${repo.name}`} onClick={() => setDownload(repo)}><Download size={18} strokeWidth={1.5} /></Button>
+      </div>
+    </article>
+  );
+}
+
 function DiscoverProjects() {
   const { data, refetch } = useSuspenseQuery(discoveryQuery());
   if (data.error) return <div className="home-discovery-error"><p>{data.error}</p><Button variant="secondary" onClick={() => void refetch()}>Réessayer les découvertes</Button></div>;
   if (!data.items.length) return <EmptyState>Aucun projet à découvrir pour le moment. Lancez votre propre recherche.</EmptyState>;
-  return <div className="home-projects">{data.items.slice(0, 6).map(repo => <ProjectCard key={repo.id} repo={repo} />)}</div>;
+  return <div className="home-projects">{data.items.slice(0, 6).map(repo => <LandingProjectCard key={repo.id} repo={repo} />)}</div>;
 }
 
 function Landing() {
@@ -192,7 +223,7 @@ function Landing() {
           <p className="home-search-hint">{translated ? <>Recherche : <code>{translated}</code></> : 'Cherchez en français. Découvrez sur GitHub.'}</p>
         </div>
         <nav aria-label="Domaines" className="home-domains landing-anim landing-anim-4">
-          {ESSENTIAL_DOMAINS.map(domain => <Link key={domain.id} to="/explorer" search={{ domain: domain.id }}>{domain.label}<ArrowRight size={14} /></Link>)}
+          {ESSENTIAL_DOMAINS.map(({ id, label, icon: Icon }) => <Link key={id} to="/explorer" search={{ domain: id }}><Icon size={17} strokeWidth={1.5} />{label}<ArrowRight size={14} /></Link>)}
         </nav>
       </section>
 
@@ -203,7 +234,7 @@ function Landing() {
 
       <section className="home-section" aria-labelledby="benefits-title">
         <div className="home-section-heading"><div><span className="home-eyebrow">Pourquoi Vector</span><h2 id="benefits-title">Moins de bruit. Plus de repères.</h2></div></div>
-        <div className="home-benefits">{BENEFITS.map(({ icon: Icon, title, text }) => <article key={title}><Icon size={22} /><h3>{title}</h3><p>{text}</p></article>)}</div>
+        <div className="home-benefits">{BENEFITS.map(({ icon: Icon, title, text }) => <article key={title}><span className="home-icon-tile"><Icon size={22} strokeWidth={1.5} /></span><h3>{title}</h3><p>{text}</p></article>)}</div>
       </section>
 
       <section className="home-section" aria-labelledby="steps-title">

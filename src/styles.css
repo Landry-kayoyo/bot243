@@ -5574,3 +5574,54 @@ a.btn-ghost-outline:hover {
 .home-vector .project-card:hover { background: var(--card-hover); }
 .home-vector .pc-title, .home-vector .pc-title a { color: var(--foreground); }
 .home-vector .pc-owner, .home-vector .pc-desc, .home-vector .pc-meta { color: var(--muted-foreground); }
+
+/* Editorial project cards: Inter interface, Fraunces numbers, one green accent. */
+.home-vector { --font-editorial: 'Fraunces', Georgia, serif; }
+.home-icon-tile { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 12px; color: var(--primary); background: var(--background); }
+.home-project-card { min-width: 0; display: flex; flex-direction: column; padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 4px 20px color-mix(in oklab, var(--foreground) 3%, transparent); transition: border-color .2s, transform .2s, box-shadow .2s; }
+.home-project-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+.home-project-top .fav-btn { position: static; min-width: 44px; min-height: 44px; }
+.home-project-identity { min-width: 0; margin-bottom: 24px; }
+.home-project-owner { display: block; font-size: 12px; color: var(--muted-foreground); margin-bottom: 4px; overflow-wrap: anywhere; }
+.home-project-identity h3 { font-size: 22px; font-weight: 600; line-height: 1.25; letter-spacing: -.025em; margin: 0; overflow-wrap: anywhere; }
+.home-project-identity a { color: var(--foreground); }
+.home-project-identity a:hover { color: var(--primary); }
+.home-project-score { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); margin-bottom: 20px; }
+.home-project-label { display: block; font-size: 11px; color: var(--muted-foreground); margin-bottom: 4px; }
+.home-project-score-value { font-family: var(--font-editorial); font-size: 44px; line-height: 1.1; font-weight: 500; letter-spacing: -.04em; color: var(--foreground); }
+.home-project-score-value small { font-family: var(--font-sans); font-size: 12px; font-weight: 400; letter-spacing: 0; margin-left: 4px; color: var(--muted-foreground); }
+.home-project-score-icon { color: var(--primary); }
+.home-project-facts { display: flex; flex-wrap: wrap; gap: 12px 16px; margin-bottom: 20px; font-size: 12px; color: var(--muted-foreground); }
+.home-project-facts span { display: inline-flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.home-project-facts svg { flex-shrink: 0; }
+.home-project-facts .home-license-missing { color: var(--warning); }
+.home-project-actions { display: flex; justify-content: space-between; gap: 12px; align-items: center; border-top: 1px solid var(--border); padding-top: 12px; margin-top: auto; }
+.home-project-detail { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 44px; border: 1px solid var(--border); border-radius: 999px; padding: 8px 20px; color: var(--foreground); font-size: 12px; font-weight: 500; background: var(--background); transition: color .2s, border-color .2s; }
+.home-project-detail:hover { border-color: var(--primary); color: var(--primary); }
+.home-project-detail:active { transform: scale(.98); }
+.home-step-number { font-family: var(--font-editorial); font-size: 32px; line-height: 1.2; color: var(--foreground); }
+.home-steps li { padding: 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+@media (hover: hover) { .home-project-card:hover { transform: translateY(-4px); border-color: color-mix(in oklab, var(--primary) 40%, var(--border)); box-shadow: 0 12px 28px color-mix(in oklab, var(--foreground) 5%, transparent); } }
+@media (max-width: 639px) { .home-project-card { padding: 20px; } .home-project-top { margin-bottom: 20px; } .home-project-identity h3 { font-size: 20px; } .home-project-score { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .home-project-card, .home-project-detail { transition: none; transform: none !important; } }
+
+/* Local release notification centre and installed-app counter. */
+.notification-trigger { position: relative; flex-shrink: 0; }
+.notification-count { position: absolute; right: 0; top: 0; border-radius: 999px; min-width: 18px; height: 18px; padding: 0 4px; display: flex; justify-content: center; align-items: center; background: var(--primary); color: var(--primary-foreground); font-size: 10px; font-weight: 600; border: 2px solid var(--background); }
+.notification-panel { width: min(384px, calc(100vw - 24px)); padding: 20px; border-radius: 12px; max-height: min(640px, 80dvh); overflow-y: auto; }
+.notification-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.notification-heading h2 { font-size: 16px; margin: 0; }
+.notification-heading > span { font-size: 11px; color: var(--muted-foreground); }
+.notification-list { list-style: none; margin: 0; padding: 0; }
+.notification-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 44px; align-items: start; gap: 8px; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.notification-release-icon { color: var(--primary); padding-top: 4px; }
+.notification-label { display: block; font-size: 11px; color: var(--primary); margin-bottom: 4px; }
+.notification-list a { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.notification-list a svg { flex-shrink: 0; }
+.notification-list small { display: block; margin-top: 4px; color: var(--muted-foreground); }
+.notification-empty { text-align: center; padding: 24px 12px; color: var(--muted-foreground); }
+.notification-empty svg { margin: auto; color: var(--primary); }
+.notification-empty p { color: var(--foreground); font-weight: 500; margin: 12px 0 8px; }
+.notification-empty span { font-size: 12px; }
+.notification-read-all { width: 100%; margin-top: 12px; }
+.notification-note { color: var(--muted-foreground); font-size: 11px; line-height: 1.6; margin: 16px 0 0; }

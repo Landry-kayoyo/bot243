@@ -1,5 +1,5 @@
 # Travail en cours
-- [x] Enrichir l’accueil Vector : recherche directe, domaines, découvertes, avantages et étapes.
-- [x] Alléger le réseau animé, retirer les halos et généraliser les informations Google.
-- [x] Vérifier les parcours ordinateur et mobile, les tests et enregistrer les changements.
-- [x] Supprimer le flash sombre à l’actualisation en thème clair et ajouter des animations discrètes à l’accueil.
+- [ ] Moderniser les cartes de l’accueil et leurs icônes, avec Inter et Fraunces.
+- [ ] Ajouter un centre des alertes de versions et synchroniser le badge de l’application installée.
+- [ ] Vérifier les tests et le rendu mobile et ordinateur.
+- [ ] Envoi de nouvelles notifications app fermée : service autorisé ; connexion du fournisseur et configuration à terminer.

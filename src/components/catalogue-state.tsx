@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Bookmark, Download, Compass, Shield, Sun, Moon, Search, Smartphone, TriangleAlert } from 'lucide-react';
+import { Bookmark, Download, Compass, Shield, Sun, Moon, Search, Smartphone, TriangleAlert, Bell, Check, ArrowUpRight } from 'lucide-react';
 import { toast, Toaster } from 'sonner';
 import { archiveUrl, DOMAINS, hasLicense, type Repository } from '@/lib/catalogue';
 import { safeUrl, fileSize, releasesQuery, getRateLimit, subscribeRateLimit, fetchLatestRelease, GithubApiError, type RateLimitState } from '@/lib/github';
 import { useIsFetching, useQuery } from '@tanstack/react-query';
-import { nextReleaseState, selectFavoritesForReleaseCheck, type FavoriteReleaseState } from '@/lib/release-alerts';
+import { nextReleaseState, selectFavoritesForReleaseCheck, unreadFavoriteReleases, syncAppBadge, type AppBadgeTarget, type FavoriteReleaseState } from '@/lib/release-alerts';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { Button, ConfirmDialog, ErrorState, Badge, ListSkeleton, TopProgressBar } from './catalogue-ui';
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from './ui/command';
 
@@ -382,7 +383,14 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 function AppChrome({ children }: { children: ReactNode }) {
-  const { favorites, history, ready } = useApp();
+  const { favorites, history, ready, releaseAlerts, markReleaseSeen } = useApp();
+  const notifications = unreadFavoriteReleases(favorites, releaseAlerts);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [badgeSupported, setBadgeSupported] = useState(false);
+  useEffect(() => {
+    setBadgeSupported('setAppBadge' in navigator);
+    if (ready) void syncAppBadge(navigator as AppBadgeTarget, notifications.length);
+  }, [ready, notifications.length]);
   const navigate = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const isNavigating = useRouterState({ select: (s) => s.status === 'pending' });
@@ -486,6 +494,28 @@ function AppChrome({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="flex items-center gap-1">
+            <Popover open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+              <PopoverTrigger asChild>
+                <Button size="icon" variant="ghost" className="notification-trigger" aria-label={`Notifications, ${notifications.length} non lues`} disabled={!ready}>
+                  <Bell size={19} strokeWidth={1.5} />
+                  {notifications.length > 0 && <span className="notification-count" aria-hidden="true">{notifications.length > 99 ? '99+' : notifications.length}</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="notification-panel" aria-label="Centre de notifications">
+                <div className="notification-heading"><h2>Notifications</h2><span>{notifications.length} non lues</span></div>
+                {notifications.length > 0 ? <ul className="notification-list">{notifications.map(repo => {
+                  const [owner = '', depot = ''] = repo.full_name.split('/');
+                  return <li key={repo.id}>
+                    <span className="notification-release-icon" aria-hidden="true"><Download size={18} /></span>
+                    <div><span className="notification-label">Nouvelle version</span><Link to="/projet/$proprietaire/$depot" params={{ proprietaire: owner, depot }} onClick={() => setNotificationsOpen(false)}>{repo.full_name}<ArrowUpRight size={14} /></Link><small>{releaseAlerts[repo.full_name.toLowerCase()]?.tag}</small></div>
+                    <Button variant="ghost" size="icon" aria-label={`Marquer ${repo.full_name} comme vu`} onClick={() => markReleaseSeen(repo.full_name)}><Check size={18} /></Button>
+                  </li>;
+                })}</ul> : <div className="notification-empty"><Bell size={26} strokeWidth={1.5} /><p>Vous êtes à jour.</p><span>Les nouvelles versions de vos favoris apparaîtront ici.</span></div>}
+                {notifications.length > 0 && <Button variant="secondary" className="notification-read-all" onClick={() => notifications.forEach(repo => markReleaseSeen(repo.full_name))}>Tout marquer comme vu</Button>}
+                <p className="notification-note">Vérification à l’ouverture, au plus une fois par 24 h pour 15 favoris. Aucune nouvelle alerte reçue lorsque l’application est fermée.</p>
+                <p className="notification-note">{badgeSupported ? 'Le compteur est transmis au badge de Vector installé, selon la prise en charge de votre appareil.' : 'Ce navigateur ne propose pas de badge sur l’icône installée. Le compteur reste visible ici.'}</p>
+              </PopoverContent>
+            </Popover>
             {lowQuota && (
               <span
                 className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-500"

@@ -9,6 +9,26 @@ export interface FavoriteReleaseState {
 export const RELEASE_CHECK_INTERVAL = 24 * 60 * 60 * 1000;
 export const RELEASE_CHECK_LIMIT = 15;
 
+/** Only unread releases of current favorites contribute to the app badge. */
+export function unreadFavoriteReleases(favorites: Repository[], states: Record<string, FavoriteReleaseState>) {
+  return favorites.filter(repo => states[repo.full_name.toLowerCase()]?.hasNew);
+}
+
+export interface AppBadgeTarget {
+  setAppBadge?: (count: number) => Promise<void>;
+  clearAppBadge?: () => Promise<void>;
+}
+
+/** Unsupported devices and permission errors must not interrupt discovery. */
+export async function syncAppBadge(target: AppBadgeTarget, count: number) {
+  try {
+    if (count > 0) await target.setAppBadge?.(count);
+    else await target.clearAppBadge?.();
+  } catch {
+    // The local notification centre remains available on every browser.
+  }
+}
+
 /** Select at most 15 favorites, prioritizing those never checked or least recently checked. */
 export function selectFavoritesForReleaseCheck(
   favorites: Repository[],

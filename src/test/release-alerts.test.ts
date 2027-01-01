@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Repository } from '@/lib/catalogue';
-import { nextReleaseState, selectFavoritesForReleaseCheck, type FavoriteReleaseState } from '@/lib/release-alerts';
+import { nextReleaseState, selectFavoritesForReleaseCheck, unreadFavoriteReleases, syncAppBadge, type FavoriteReleaseState } from '@/lib/release-alerts';
 
 const makeRepo = (id: number): Repository => ({
   id,
@@ -17,6 +17,25 @@ const makeRepo = (id: number): Repository => ({
 });
 
 describe('Alertes de nouvelles versions', () => {
+  it('compte uniquement les versions non vues des favoris actuels, sans distinguer la casse', () => {
+    const repo = { ...makeRepo(1), full_name: 'ORG/Projet-1' };
+    const states = { 'org/projet-1': { tag: 'v2', checkedAt: '', hasNew: true }, 'org/projet-2': { tag: 'v3', checkedAt: '', hasNew: true } };
+    expect(unreadFavoriteReleases([repo], states)).toEqual([repo]);
+    expect(unreadFavoriteReleases([repo], { ...states, 'org/projet-1': { ...states['org/projet-1'], hasNew: false } })).toEqual([]);
+  });
+
+  it('met à jour le badge puis l’efface quand il ne reste plus de notification', async () => {
+    const target = { setAppBadge: vi.fn().mockResolvedValue(undefined), clearAppBadge: vi.fn().mockResolvedValue(undefined) };
+    await syncAppBadge(target, 2);
+    expect(target.setAppBadge).toHaveBeenCalledWith(2);
+    await syncAppBadge(target, 0);
+    expect(target.clearAppBadge).toHaveBeenCalledOnce();
+  });
+
+  it('ne bloque pas les navigateurs sans badge ou avec permission refusée', async () => {
+    await expect(syncAppBadge({}, 1)).resolves.toBeUndefined();
+    await expect(syncAppBadge({ setAppBadge: vi.fn().mockRejectedValue(new Error('refusé')) }, 1)).resolves.toBeUndefined();
+  });
   it('vérifie au plus 15 favoris et respecte la fenêtre de 24 heures', () => {
     const favorites = Array.from({ length: 20 }, (_, index) => makeRepo(index + 1));
     const states: Record<string, FavoriteReleaseState> = {};
